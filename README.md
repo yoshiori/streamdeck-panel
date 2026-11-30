@@ -4,8 +4,9 @@ Turn an Elgato Stream Deck (tested with the MK.2) on Linux into a desk-side stat
 
 ## Goals
 
-1. **herdr agent panel** (main goal): one key per [herdr](https://herdr.dev) agent, showing its status
-   (working / blocked / done / idle). Blocked agents blink. Pressing a key focuses that agent's tab.
+1. **herdr reply notifier** (main goal): while looking at something other than
+   [herdr](https://herdr.dev) (e.g. a browser), one key lights up when an agent is waiting for
+   a reply. Pressing it switches i3 to the herdr window and jumps to that agent's pane.
 2. CPU temperature (k10temp Tctl).
 3. Progress of long-running batch jobs.
 4. Now playing (cover art, play/pause).
@@ -34,24 +35,19 @@ cargo run --release --example probe
 
 Every key is painted, pressed keys turn white, and key events are printed for 60 seconds.
 
-Run the herdr agent panel (herdr must be running and `herdr` must be on `PATH`):
+Run the reply notifier (herdr must be running, `herdr` and `i3-msg` must be on `PATH`):
 
 ```bash
 cargo run --release
 ```
 
-Each key shows one agent with its herdr workspace number and label, in sidebar order:
+- The top-left key turns orange while any agent is `blocked` (waiting for your reply) and is off otherwise.
+- Pressing it focuses the herdr terminal window in i3 (X11 class `com.mitchellh.ghostty`) and
+  runs `herdr agent focus` on a waiting agent. Pressing again moves to the next waiting agent,
+  in sidebar order. With nobody waiting, it only switches to the herdr window.
+- The state is refreshed every second; Ctrl-C or SIGTERM clears the key.
 
-| Color | Status |
-|---|---|
-| Blue | working |
-| Orange, blinking | blocked (waiting for you) |
-| Green | done (finished, not yet looked at) |
-| Gray | idle |
-| Purple | unknown |
-
-Press a key to focus that agent's workspace and tab. When there are more agents than keys,
-the last key shows `+N`. The state is refreshed every second; Ctrl-C or SIGTERM clears the keys.
+The key, color and window class are constants at the top of `src/main.rs`.
 
 ## Autostart (systemd user unit)
 

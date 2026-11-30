@@ -1,4 +1,4 @@
 pub mod herdr;
-pub mod panel;
-pub mod render;
+pub mod i3;
+pub mod notifier;
 pub mod snapshot;
