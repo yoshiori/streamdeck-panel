@@ -1,0 +1,13 @@
+{"id":"cli:api:snapshot","result":{"snapshot":{
+  "agents":[
+    {"agent":"claude","agent_status":"working","focused":false,"pane_id":"w16:p1","tab_id":"w16:t1","workspace_id":"w16","terminal_title_stripped":"Refactor intake errors"},
+    {"agent":"claude","agent_status":"blocked","focused":false,"pane_id":"w14:p1","tab_id":"w14:t1","workspace_id":"w14","terminal_title_stripped":"Sentry alerts"},
+    {"agent":"claude","agent_status":"done","focused":true,"pane_id":"w14:p3","tab_id":"w14:t2","workspace_id":"w14","terminal_title_stripped":"Second agent"},
+    {"agent":"codex","agent_status":"something_new","focused":false,"pane_id":"w99:p1","tab_id":"w99:t1","workspace_id":"w99","terminal_title_stripped":"Orphan"}
+  ],
+  "workspaces":[
+    {"workspace_id":"w14","number":1,"label":"mothership","focused":false},
+    {"workspace_id":"w16","number":3,"label":"cycling","focused":true}
+  ],
+  "panes":[],"tabs":[],"layouts":[],"splits":[]
+}}}

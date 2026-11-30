@@ -6,6 +6,11 @@ description = "Turn an Elgato Stream Deck on Linux into a status/control panel f
 license = "MIT"
 repository = "https://github.com/yoshiori/streamdeck-panel"
 
-[dev-dependencies]
+[dependencies]
+anyhow = "1"
+ctrlc = { version = "3", features = ["termination"] }
 elgato-streamdeck = "0.14"
+font8x8 = "0.3"
 image = { version = "0.25", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
