@@ -34,6 +34,25 @@ cargo run --release --example probe
 
 Every key is painted, pressed keys turn white, and key events are printed for 60 seconds.
 
+Run the herdr agent panel (herdr must be running and `herdr` must be on `PATH`):
+
+```bash
+cargo run --release
+```
+
+Each key shows one agent with its herdr workspace number and label, in sidebar order:
+
+| Color | Status |
+|---|---|
+| Blue | working |
+| Orange, blinking | blocked (waiting for you) |
+| Green | done (finished, not yet looked at) |
+| Gray | idle |
+| Purple | unknown |
+
+Press a key to focus that agent's workspace and tab. When there are more agents than keys,
+the last key shows `+N`. The state is refreshed every second; Ctrl-C or SIGTERM clears the keys.
+
 ## License
 
 MIT
