@@ -1,4 +1,5 @@
-//! One Stream Deck key that lights up while a herdr agent is waiting for a reply.
+//! One Stream Deck key with an agent icon: black when no herdr agent is waiting,
+//! orange while one waits for you (blocked or unseen done), gray when herdr cannot be reached.
 //! Pressing it raises the herdr window in i3 and jumps to the waiting agent's pane;
 //! further presses cycle through the waiting agents.
 use std::sync::Arc;
@@ -7,19 +8,31 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use elgato_streamdeck::{DeviceStateUpdate, StreamDeck, list_devices, new_hidapi};
-use image::{DynamicImage, Rgb, RgbImage};
+use image::{DynamicImage, Rgb};
 
 use streamdeck_panel::herdr::HerdrCli;
 use streamdeck_panel::i3::focus_window_by_class;
-use streamdeck_panel::notifier::{next_target, waiting};
+use streamdeck_panel::icon::{Shadow, render_icon};
+use streamdeck_panel::notifier::{Light, light, next_target, waiting};
 use streamdeck_panel::snapshot::{Agent, parse_agents};
 
 /// Top-left key.
 const NOTIFY_KEY: u8 = 0;
 /// X11 class of the terminal window herdr runs in.
 const HERDR_WINDOW_CLASS: &str = "com.mitchellh.ghostty";
-const WAITING_COLOR: Rgb<u8> = Rgb([230, 120, 0]);
-const OFF_COLOR: Rgb<u8> = Rgb([0, 0, 0]);
+/// Black while nothing needs attention, so only the waiting state draws the eye.
+const CLEAR_COLOR: Rgb<u8> = Rgb([0, 0, 0]);
+/// Neon background with a white icon, for a cyberpunk look.
+const WAITING_COLOR: Rgb<u8> = Rgb([255, 106, 0]);
+const NEON_ICON_COLOR: Rgb<u8> = Rgb([255, 255, 255]);
+/// Keeps the white icon readable on the bright neon backgrounds.
+const NEON_ICON_SHADOW: Shadow = Shadow {
+    color: Rgb([0, 0, 0]),
+    opacity: 0.45,
+    offset: 2.0,
+};
+const UNREACHABLE_COLOR: Rgb<u8> = Rgb([43, 43, 43]);
+const UNREACHABLE_ICON_COLOR: Rgb<u8> = Rgb([110, 110, 110]);
 const REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 /// Upper bound on how long a key press waits before it is handled.
 const INPUT_POLL: Duration = Duration::from_millis(50);
@@ -53,12 +66,19 @@ fn main() -> anyhow::Result<()> {
 
     let herdr = HerdrCli::default();
     let (width, height) = kind.key_image_format().size;
-    let solid =
-        |color| DynamicImage::ImageRgb8(RgbImage::from_pixel(width as u32, height as u32, color));
+    let key_image = |light| {
+        let (background, foreground, shadow) = match light {
+            Light::Clear => (CLEAR_COLOR, NEON_ICON_COLOR, None),
+            Light::Waiting => (WAITING_COLOR, NEON_ICON_COLOR, Some(NEON_ICON_SHADOW)),
+            Light::Unreachable => (UNREACHABLE_COLOR, UNREACHABLE_ICON_COLOR, None),
+        };
+        render_icon(width as u32, height as u32, background, foreground, shadow)
+            .map(DynamicImage::ImageRgb8)
+    };
     let reader = deck.get_reader();
 
     let mut agents: Vec<Agent> = Vec::new();
-    let mut lit: Option<bool> = None;
+    let mut shown: Option<Light> = None;
     let mut last_focused: Option<String> = None;
     let mut last_refresh: Option<Instant> = None;
     let mut last_error: Option<String> = None;
@@ -74,8 +94,9 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 Err(err) => {
-                    // Keep the last known state; log only when the error changes
-                    // so a stopped herdr server does not flood the journal.
+                    // The key turns gray; keep the last agents so a press still
+                    // has a target. Log only when the error changes so a stopped
+                    // herdr server does not flood the journal.
                     let message = format!("{err:#}");
                     if last_error.as_deref() != Some(&message) {
                         eprintln!("streamdeck-panel: {message}");
@@ -85,16 +106,11 @@ fn main() -> anyhow::Result<()> {
             }
         }
 
-        let should_light = !waiting(&agents).is_empty();
-        if lit != Some(should_light) {
-            let color = if should_light {
-                WAITING_COLOR
-            } else {
-                OFF_COLOR
-            };
-            deck.set_button_image(NOTIFY_KEY, solid(color))?;
+        let next = light(&agents, last_error.is_none());
+        if shown != Some(next) {
+            deck.set_button_image(NOTIFY_KEY, key_image(next)?)?;
             deck.flush()?;
-            lit = Some(should_light);
+            shown = Some(next);
         }
 
         let updates = match reader.read(Some(INPUT_POLL)) {

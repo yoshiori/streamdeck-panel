@@ -1,11 +1,12 @@
 //! Decide whether the notification key lights up and where a press should go.
 use crate::snapshot::{Agent, AgentStatus};
 
-/// Agents waiting for the user's reply, in sidebar order.
+/// Agents waiting for the user, in sidebar order: blocked on a question or
+/// permission prompt, or done with a turn the user has not looked at yet.
 pub fn waiting(agents: &[Agent]) -> Vec<&Agent> {
     agents
         .iter()
-        .filter(|a| a.status == AgentStatus::Blocked)
+        .filter(|a| matches!(a.status, AgentStatus::Blocked | AgentStatus::Done))
         .collect()
 }
 
@@ -16,6 +17,27 @@ pub fn next_target<'a>(waiting: &[&'a Agent], last_focused: Option<&str>) -> Opt
         .and_then(|pane| waiting.iter().position(|a| a.pane_id == pane))
         .map_or(0, |i| i + 1);
     waiting.get(after_last % waiting.len().max(1)).copied()
+}
+
+/// What the notification key shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Light {
+    /// herdr answered and nobody is waiting.
+    Clear,
+    /// At least one agent waits for a reply.
+    Waiting,
+    /// The last herdr query failed, so the state is unknown.
+    Unreachable,
+}
+
+pub fn light(agents: &[Agent], herdr_reachable: bool) -> Light {
+    if !herdr_reachable {
+        Light::Unreachable
+    } else if waiting(agents).is_empty() {
+        Light::Clear
+    } else {
+        Light::Waiting
+    }
 }
 
 #[cfg(test)]
@@ -39,7 +61,7 @@ mod tests {
     }
 
     #[test]
-    fn only_blocked_agents_are_waiting() {
+    fn blocked_and_done_agents_are_waiting() {
         let agents = [
             agent("a", AgentStatus::Working),
             agent("b", AgentStatus::Blocked),
@@ -48,7 +70,13 @@ mod tests {
             agent("e", AgentStatus::Blocked),
             agent("f", AgentStatus::Unknown),
         ];
-        assert_eq!(panes(&waiting(&agents)), ["b", "e"]);
+        assert_eq!(panes(&waiting(&agents)), ["b", "c", "e"]);
+    }
+
+    #[test]
+    fn a_done_agent_alone_lights_the_key() {
+        let done = [agent("a", AgentStatus::Done)];
+        assert_eq!(light(&done, true), Light::Waiting);
     }
 
     #[test]
@@ -86,6 +114,20 @@ mod tests {
             agent("b", AgentStatus::Blocked),
         );
         assert_eq!(next_target(&[&a, &b], Some("gone")).unwrap().pane_id, "a");
+    }
+
+    #[test]
+    fn light_reflects_waiting_agents_and_reachability() {
+        let idle = [agent("a", AgentStatus::Idle)];
+        let blocked = [
+            agent("a", AgentStatus::Idle),
+            agent("b", AgentStatus::Blocked),
+        ];
+        assert_eq!(light(&[], true), Light::Clear);
+        assert_eq!(light(&idle, true), Light::Clear);
+        assert_eq!(light(&blocked, true), Light::Waiting);
+        assert_eq!(light(&blocked, false), Light::Unreachable);
+        assert_eq!(light(&idle, false), Light::Unreachable);
     }
 
     #[test]
