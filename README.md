@@ -53,6 +53,20 @@ Each key shows one agent with its herdr workspace number and label, in sidebar o
 Press a key to focus that agent's workspace and tab. When there are more agents than keys,
 the last key shows `+N`. The state is refreshed every second; Ctrl-C or SIGTERM clears the keys.
 
+## Autostart (systemd user unit)
+
+```bash
+cargo install --path .
+cp systemd/streamdeck-panel.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now streamdeck-panel.service
+journalctl --user -u streamdeck-panel -f   # logs, including key presses
+```
+
+The unit expects the binary at `~/.cargo/bin/streamdeck-panel` and `herdr` in `~/.local/bin`
+(adjust `ExecStart` / `Environment=PATH` otherwise). Only one program can open the Stream Deck,
+so stop the service before running `cargo run` or the probe example.
+
 ## License
 
 MIT
