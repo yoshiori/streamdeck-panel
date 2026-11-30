@@ -1,0 +1,11 @@
+[package]
+name = "streamdeck-panel"
+version = "0.1.0"
+edition = "2024"
+description = "Turn an Elgato Stream Deck on Linux into a status/control panel for herdr agents"
+license = "MIT"
+repository = "https://github.com/yoshiori/streamdeck-panel"
+
+[dev-dependencies]
+elgato-streamdeck = "0.14"
+image = { version = "0.25", default-features = false }
