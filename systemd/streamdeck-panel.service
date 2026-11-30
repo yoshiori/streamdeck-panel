@@ -1,5 +1,5 @@
 [Unit]
-Description=Light a Stream Deck key when a herdr agent is waiting for a reply
+Description=Stream Deck keys that light up when something needs you (herdr agents, stand-coach)
 # Keys stay blank (and errors are logged) while the herdr server is not running,
 # so there is no ordering dependency on herdr itself.
 

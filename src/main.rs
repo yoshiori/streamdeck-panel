@@ -1,7 +1,9 @@
-//! One Stream Deck key with an agent icon: black when no herdr agent is waiting,
-//! orange while one waits for you (blocked or unseen done), gray when herdr cannot be reached.
-//! Pressing it raises the herdr window in i3 and jumps to the waiting agent's pane;
-//! further presses cycle through the waiting agents.
+//! Drive the Stream Deck keys. Each key shows an icon whose background tells
+//! its state: black when nothing needs you, orange when something does, gray
+//! when its data source cannot be reached.
+//!
+//! - key 0 (top-left): a herdr agent waits for you; a press jumps to it.
+//! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -10,22 +12,20 @@ use anyhow::Context;
 use elgato_streamdeck::{DeviceStateUpdate, StreamDeck, list_devices, new_hidapi};
 use image::{DynamicImage, Rgb};
 
-use streamdeck_panel::herdr::HerdrCli;
-use streamdeck_panel::i3::focus_window_by_class;
 use streamdeck_panel::icon::{Shadow, render_icon};
-use streamdeck_panel::notifier::{Light, light, next_target, waiting};
-use streamdeck_panel::snapshot::{Agent, parse_agents};
+use streamdeck_panel::keys::agents::AgentsKey;
+use streamdeck_panel::keys::stand::StandKey;
+use streamdeck_panel::keys::{Key, Slot};
+use streamdeck_panel::light::Light;
 
-/// Top-left key.
-const NOTIFY_KEY: u8 = 0;
-/// X11 class of the terminal window herdr runs in.
-const HERDR_WINDOW_CLASS: &str = "com.mitchellh.ghostty";
-/// Black while nothing needs attention, so only the waiting state draws the eye.
+const AGENTS_KEY: u8 = 0;
+const STAND_KEY: u8 = 1;
+/// Black while nothing needs attention, so only the attention state draws the eye.
 const CLEAR_COLOR: Rgb<u8> = Rgb([0, 0, 0]);
 /// Neon background with a white icon, for a cyberpunk look.
-const WAITING_COLOR: Rgb<u8> = Rgb([255, 106, 0]);
-const NEON_ICON_COLOR: Rgb<u8> = Rgb([255, 255, 255]);
-/// Keeps the white icon readable on the bright neon backgrounds.
+const ATTENTION_COLOR: Rgb<u8> = Rgb([255, 106, 0]);
+const ICON_COLOR: Rgb<u8> = Rgb([255, 255, 255]);
+/// Keeps the white icon readable on the bright neon background.
 const NEON_ICON_SHADOW: Shadow = Shadow {
     color: Rgb([0, 0, 0]),
     opacity: 0.45,
@@ -33,7 +33,6 @@ const NEON_ICON_SHADOW: Shadow = Shadow {
 };
 const UNREACHABLE_COLOR: Rgb<u8> = Rgb([43, 43, 43]);
 const UNREACHABLE_ICON_COLOR: Rgb<u8> = Rgb([110, 110, 110]);
-const REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 /// Upper bound on how long a key press waits before it is handled.
 const INPUT_POLL: Duration = Duration::from_millis(50);
 const BRIGHTNESS: u8 = 60;
@@ -41,7 +40,7 @@ const BRIGHTNESS: u8 = 60;
 const EINTR_MESSAGE: &str = "Interrupted system call";
 
 fn main() -> anyhow::Result<()> {
-    // Stop the loop on SIGINT/SIGTERM so the key is cleared instead of
+    // Stop the loop on SIGINT/SIGTERM so the keys are cleared instead of
     // showing a stale state after `systemctl stop` or Ctrl-C.
     let running = Arc::new(AtomicBool::new(true));
     {
@@ -64,53 +63,40 @@ fn main() -> anyhow::Result<()> {
     deck.set_brightness(BRIGHTNESS)?;
     eprintln!("streamdeck-panel: using {kind:?} ({serial})");
 
-    let herdr = HerdrCli::default();
     let (width, height) = kind.key_image_format().size;
-    let key_image = |light| {
+    let key_image = |svg: &str, light| {
         let (background, foreground, shadow) = match light {
-            Light::Clear => (CLEAR_COLOR, NEON_ICON_COLOR, None),
-            Light::Waiting => (WAITING_COLOR, NEON_ICON_COLOR, Some(NEON_ICON_SHADOW)),
+            Light::Clear => (CLEAR_COLOR, ICON_COLOR, None),
+            Light::Attention => (ATTENTION_COLOR, ICON_COLOR, Some(NEON_ICON_SHADOW)),
             Light::Unreachable => (UNREACHABLE_COLOR, UNREACHABLE_ICON_COLOR, None),
         };
-        render_icon(width as u32, height as u32, background, foreground, shadow)
-            .map(DynamicImage::ImageRgb8)
+        render_icon(
+            svg,
+            width as u32,
+            height as u32,
+            background,
+            foreground,
+            shadow,
+        )
+        .map(DynamicImage::ImageRgb8)
     };
+    let mut slots = vec![
+        Slot::new(AGENTS_KEY, Box::new(AgentsKey::default()) as Box<dyn Key>),
+        Slot::new(STAND_KEY, Box::new(StandKey::new()?)),
+    ];
     let reader = deck.get_reader();
 
-    let mut agents: Vec<Agent> = Vec::new();
-    let mut shown: Option<Light> = None;
-    let mut last_focused: Option<String> = None;
-    let mut last_refresh: Option<Instant> = None;
-    let mut last_error: Option<String> = None;
-
     while running.load(Ordering::SeqCst) {
-        if last_refresh.is_none_or(|t| t.elapsed() >= REFRESH_INTERVAL) {
-            last_refresh = Some(Instant::now());
-            match herdr.snapshot().and_then(|json| parse_agents(&json)) {
-                Ok(fresh) => {
-                    agents = fresh;
-                    if last_error.take().is_some() {
-                        eprintln!("streamdeck-panel: herdr is reachable again");
-                    }
-                }
-                Err(err) => {
-                    // The key turns gray; keep the last agents so a press still
-                    // has a target. Log only when the error changes so a stopped
-                    // herdr server does not flood the journal.
-                    let message = format!("{err:#}");
-                    if last_error.as_deref() != Some(&message) {
-                        eprintln!("streamdeck-panel: {message}");
-                        last_error = Some(message);
-                    }
-                }
+        let now = Instant::now();
+        let mut changed = false;
+        for slot in &mut slots {
+            if let Some(light) = slot.poll(now) {
+                deck.set_button_image(slot.index, key_image(slot.icon(), light)?)?;
+                changed = true;
             }
         }
-
-        let next = light(&agents, last_error.is_none());
-        if shown != Some(next) {
-            deck.set_button_image(NOTIFY_KEY, key_image(next)?)?;
+        if changed {
             deck.flush()?;
-            shown = Some(next);
         }
 
         let updates = match reader.read(Some(INPUT_POLL)) {
@@ -122,13 +108,12 @@ fn main() -> anyhow::Result<()> {
                 return Err(err).context("lost the Stream Deck: was it unplugged?");
             }
         };
-        let pressed = updates
-            .iter()
-            .any(|u| matches!(u, DeviceStateUpdate::ButtonDown(key) if *key == NOTIFY_KEY));
-        if pressed {
-            jump_to_waiting(&herdr, &agents, &mut last_focused);
-            // The status may change right after focusing; refresh now.
-            last_refresh = None;
+        for update in updates {
+            if let DeviceStateUpdate::ButtonDown(key) = update
+                && let Some(slot) = slots.iter_mut().find(|s| s.index == key)
+            {
+                slot.press();
+            }
         }
     }
 
@@ -136,20 +121,4 @@ fn main() -> anyhow::Result<()> {
         .context("failed to clear the Stream Deck on shutdown")?;
     eprintln!("streamdeck-panel: stopped");
     Ok(())
-}
-
-/// Raise the herdr window, then move to the next waiting agent (if any).
-fn jump_to_waiting(herdr: &HerdrCli, agents: &[Agent], last_focused: &mut Option<String>) {
-    if let Err(err) = focus_window_by_class(HERDR_WINDOW_CLASS) {
-        eprintln!("streamdeck-panel: {err:#}");
-    }
-    let Some(target) = next_target(&waiting(agents), last_focused.as_deref()) else {
-        eprintln!("streamdeck-panel: key pressed, no agent is waiting");
-        return;
-    };
-    eprintln!("streamdeck-panel: key pressed, focusing {}", target.pane_id);
-    match herdr.focus_agent(&target.pane_id) {
-        Ok(()) => *last_focused = Some(target.pane_id.clone()),
-        Err(err) => eprintln!("streamdeck-panel: {err:#}"),
-    }
 }
