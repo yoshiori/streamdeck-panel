@@ -41,7 +41,11 @@ Run the reply notifier (herdr must be running, `herdr` and `i3-msg` must be on `
 cargo run --release
 ```
 
-- The top-left key turns orange while any agent is `blocked` (waiting for your reply) and is off otherwise.
+- The top-left key always shows a robot icon; its background tells the state:
+  - black: no agent needs you
+  - orange: an agent is waiting for you — `blocked` on a question or permission prompt,
+    or `done` with a turn you have not looked at yet
+  - gray: herdr cannot be reached
 - Pressing it focuses the herdr terminal window in i3 (X11 class `com.mitchellh.ghostty`) and
   runs `herdr agent focus` on a waiting agent. Pressing again moves to the next waiting agent,
   in sidebar order. With nobody waiting, it only switches to the herdr window.
@@ -63,6 +67,21 @@ The unit expects the binary at `~/.cargo/bin/streamdeck-panel` and `herdr` in `~
 (adjust `ExecStart` / `Environment=PATH` otherwise). Only one program can open the Stream Deck,
 so stop the service before running `cargo run` or the probe example.
 
+## Icon guidelines
+
+Keep every key looking like part of one set:
+
+- Use [Material Design Icons](https://pictogrammers.com/library/mdi/) only, preferring the
+  `-outline` variants. Do not mix in other icon sets or filled variants.
+- Draw the glyph in white, at the same size and padding on every key. Add the drop shadow
+  (black, 45% opacity, 2px) only on bright backgrounds.
+- The background color means state, the same on every key: black = normal,
+  orange = needs attention, gray = data source unreachable. Do not use it for categories.
+- Store the SVG under `assets/` and render it with resvg (see `src/icon.rs`).
+
 ## License
 
 MIT
+
+`assets/robot-outline.svg` is from [Material Design Icons](https://github.com/Templarian/MaterialDesign)
+by Pictogrammers, licensed under the Apache License 2.0.
