@@ -2,7 +2,7 @@
 name = "streamdeck-panel"
 version = "0.1.0"
 edition = "2024"
-description = "Turn an Elgato Stream Deck on Linux into a status/control panel for herdr agents"
+description = "Light a Stream Deck key on Linux when a herdr agent is waiting for a reply"
 license = "MIT"
 repository = "https://github.com/yoshiori/streamdeck-panel"
 
@@ -10,7 +10,6 @@ repository = "https://github.com/yoshiori/streamdeck-panel"
 anyhow = "1"
 ctrlc = { version = "3", features = ["termination"] }
 elgato-streamdeck = "0.14"
-font8x8 = "0.3"
 image = { version = "0.25", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -3,8 +3,6 @@ use std::process::Command;
 
 use anyhow::{Context, bail};
 
-use crate::snapshot::Agent;
-
 pub struct HerdrCli {
     program: String,
 }
@@ -24,10 +22,9 @@ impl HerdrCli {
         String::from_utf8(out).context("herdr api snapshot printed non-UTF-8 output")
     }
 
-    /// Bring the agent's workspace and tab to the front.
-    pub fn focus(&self, agent: &Agent) -> anyhow::Result<()> {
-        self.run(&["workspace", "focus", &agent.workspace_id])?;
-        self.run(&["tab", "focus", &agent.tab_id])?;
+    /// Switch herdr to the agent's pane (workspace, tab and pane at once).
+    pub fn focus_agent(&self, pane_id: &str) -> anyhow::Result<()> {
+        self.run(&["agent", "focus", pane_id])?;
         Ok(())
     }
 
