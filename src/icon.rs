@@ -9,6 +9,8 @@ use resvg::{tiny_skia, usvg};
 pub const ROBOT: &str = include_str!("../assets/robot-outline.svg");
 /// `walk`, the eww bar's stand-coach glyph.
 pub const WALK: &str = include_str!("../assets/walk.svg");
+/// `calendar-outline`, the eww bar's next-meeting glyph.
+pub const CALENDAR: &str = include_str!("../assets/calendar-outline.svg");
 /// Share of the key's shorter side the icon spans.
 const ICON_SCALE: f32 = 0.78;
 /// Sub-pixel offsets (added to the shadow offset) stamped to soften the shadow edge.
@@ -159,7 +161,7 @@ mod tests {
 
     #[test]
     fn every_embedded_icon_renders() {
-        for svg in [ROBOT, WALK] {
+        for svg in [ROBOT, WALK, CALENDAR] {
             let img = render_icon(svg, SIZE, SIZE, BG, FG, None).unwrap();
             assert!(img.pixels().filter(|p| **p == FG).count() > 100);
         }
