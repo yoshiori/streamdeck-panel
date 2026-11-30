@@ -1,0 +1,16 @@
+[Unit]
+Description=Show herdr agents on the Stream Deck
+# Keys stay blank (and errors are logged) while the herdr server is not running,
+# so there is no ordering dependency on herdr itself.
+
+[Service]
+# The user manager's PATH lacks ~/.local/bin, where the herdr installer puts the CLI.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.cargo/bin/streamdeck-panel
+# Exits on "no Stream Deck found" (e.g. before the hidraw uaccess ACL is applied at
+# login) or when the device is unplugged; retry until it is back.
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
