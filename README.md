@@ -49,8 +49,10 @@ Ctrl-C or SIGTERM clears the keys.
 | --- | --- | --- | --- |
 | 0 (top-left) | robot | a herdr agent waits for you: `blocked` on a question or permission prompt, or `done` with a turn you have not looked at yet | focuses the herdr window in i3 (X11 class `com.mitchellh.ghostty`) and runs `herdr agent focus` on a waiting agent; pressing again moves to the next one, in sidebar order |
 | 1 | walk | stand-coach (my own sitting coach, from my dotfiles) says you have sat too long (`too_long` in `~/.config/stand-coach/stand-coach.py --bar`) | runs `stand-coach.py --toggle`, the same "stood / sat" dialog as clicking the eww bar |
+| 2 | calendar-outline | the next meeting starts within ten minutes (`"state": "imminent"` from the eww bar's `~/.config/eww/scripts/next-meeting.py`, from my dotfiles) | opens the meeting's Meet link (`"url"`, https only) with `xdg-open`; the link names the calendar account as `authuser`, so the default browser can route work meetings to a work profile |
 
-herdr is polled every second, stand-coach every 30 seconds (as the eww bar does).
+herdr is polled every second, stand-coach every 30 seconds and the next meeting every minute
+(the last two as the eww bar does).
 Key positions and colors are constants at the top of `src/main.rs`; each key lives in `src/keys/`.
 
 ## Autostart (systemd user unit)

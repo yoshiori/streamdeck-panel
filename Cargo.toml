@@ -2,7 +2,7 @@
 name = "streamdeck-panel"
 version = "0.1.0"
 edition = "2024"
-description = "Stream Deck keys on Linux that light up when something needs you (herdr agents, stand-coach)"
+description = "Stream Deck keys on Linux that light up when something needs you (herdr agents, stand-coach, next meeting)"
 license = "MIT"
 repository = "https://github.com/yoshiori/streamdeck-panel"
 

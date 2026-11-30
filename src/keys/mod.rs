@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use crate::light::Light;
 
 pub mod agents;
+pub mod meeting;
 pub mod stand;
 
 pub trait Key {
