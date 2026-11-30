@@ -1,11 +1,14 @@
-//! The agent icon: Material Design Icons' `robot-outline` (the same glyph the eww
-//! bar uses for AI time), embedded as SVG and rasterised with resvg so it stays
-//! smooth at key size and needs no files at runtime.
+//! Key icons: Material Design Icons glyphs (the same ones the eww bar uses),
+//! embedded as SVG and rasterised with resvg so they stay smooth at key size and
+//! need no files at runtime.
 use anyhow::Context;
 use image::{Rgb, RgbImage};
 use resvg::{tiny_skia, usvg};
 
-const ROBOT_SVG: &str = include_str!("../assets/robot-outline.svg");
+/// `robot-outline`, the eww bar's AI-time glyph.
+pub const ROBOT: &str = include_str!("../assets/robot-outline.svg");
+/// `walk`, the eww bar's stand-coach glyph.
+pub const WALK: &str = include_str!("../assets/walk.svg");
 /// Share of the key's shorter side the icon spans.
 const ICON_SCALE: f32 = 0.78;
 /// Sub-pixel offsets (added to the shadow offset) stamped to soften the shadow edge.
@@ -22,6 +25,7 @@ pub struct Shadow {
 }
 
 pub fn render_icon(
+    svg: &str,
     width: u32,
     height: u32,
     background: Rgb<u8>,
@@ -33,7 +37,7 @@ pub fn render_icon(
     let Rgb([br, bg, bb]) = background;
     pixmap.fill(tiny_skia::Color::from_rgba8(br, bg, bb, 255));
 
-    let icon = robot(foreground, 1.0)?;
+    let icon = glyph(svg, foreground, 1.0)?;
     let size = icon.size();
     let scale = width.min(height) as f32 * ICON_SCALE / size.width().max(size.height());
     let dx = (width as f32 - size.width() * scale) / 2.0;
@@ -47,7 +51,7 @@ pub fn render_icon(
         // than like a hard duplicate. Each stamp's opacity is chosen so the
         // overlapping stamps add up to `shadow.opacity`.
         let stamp_opacity = 1.0 - (1.0 - shadow.opacity).powf(1.0 / SHADOW_STAMPS.len() as f32);
-        let stamp = robot(shadow.color, stamp_opacity)?;
+        let stamp = glyph(svg, shadow.color, stamp_opacity)?;
         for (sx, sy) in SHADOW_STAMPS {
             let transform = place(shadow.offset + sx, shadow.offset + sy);
             resvg::render(&stamp, transform, &mut pixmap.as_mut());
@@ -66,17 +70,17 @@ pub fn render_icon(
     RgbImage::from_raw(width, height, rgb).context("key image buffer has the wrong size")
 }
 
-/// The robot SVG filled with `color` at `opacity`.
-fn robot(color: Rgb<u8>, opacity: f32) -> anyhow::Result<usvg::Tree> {
+/// `svg` filled with `color` at `opacity`.
+fn glyph(svg: &str, color: Rgb<u8>, opacity: f32) -> anyhow::Result<usvg::Tree> {
     let Rgb([r, g, b]) = color;
     // The path has no fill of its own, so a root fill colors the whole glyph.
-    let svg = ROBOT_SVG.replacen(
+    let svg = svg.replacen(
         "<svg ",
         &format!("<svg fill=\"#{r:02x}{g:02x}{b:02x}\" fill-opacity=\"{opacity}\" "),
         1,
     );
     usvg::Tree::from_str(&svg, &usvg::Options::default())
-        .context("embedded robot icon SVG failed to parse")
+        .context("embedded icon SVG failed to parse")
 }
 
 #[cfg(test)]
@@ -89,7 +93,7 @@ mod tests {
 
     #[test]
     fn has_key_size_and_background_corners() {
-        let img = render_icon(SIZE, SIZE, BG, FG, None).unwrap();
+        let img = render_icon(ROBOT, SIZE, SIZE, BG, FG, None).unwrap();
         assert_eq!(img.dimensions(), (SIZE, SIZE));
         for (x, y) in [(0, 0), (SIZE - 1, 0), (0, SIZE - 1), (SIZE - 1, SIZE - 1)] {
             assert_eq!(*img.get_pixel(x, y), BG, "corner ({x},{y})");
@@ -98,7 +102,7 @@ mod tests {
 
     #[test]
     fn draws_the_robot_in_foreground() {
-        let img = render_icon(SIZE, SIZE, BG, FG, None).unwrap();
+        let img = render_icon(ROBOT, SIZE, SIZE, BG, FG, None).unwrap();
         let fg = img.pixels().filter(|p| **p == FG).count();
         assert!(fg > 300, "robot outline should be drawn: {fg} pixels");
     }
@@ -106,7 +110,7 @@ mod tests {
     #[test]
     fn foreground_color_is_applied() {
         let red = Rgb([255, 0, 0]);
-        let img = render_icon(SIZE, SIZE, BG, red, None).unwrap();
+        let img = render_icon(ROBOT, SIZE, SIZE, BG, red, None).unwrap();
         assert!(img.pixels().any(|p| *p == red));
         assert!(
             !img.pixels().any(|p| *p == Rgb([0, 0, 0])),
@@ -132,8 +136,8 @@ mod tests {
     #[test]
     fn shadow_darkens_pixels_next_to_the_robot() {
         let (bg, white) = (Rgb([57, 255, 20]), Rgb([255, 255, 255]));
-        let plain = render_icon(SIZE, SIZE, bg, white, None).unwrap();
-        let shaded = render_icon(SIZE, SIZE, bg, white, Some(SHADOW)).unwrap();
+        let plain = render_icon(ROBOT, SIZE, SIZE, bg, white, None).unwrap();
+        let shaded = render_icon(ROBOT, SIZE, SIZE, bg, white, Some(SHADOW)).unwrap();
         assert_eq!(darker_than_background(&plain, bg), 0);
         assert!(darker_than_background(&shaded, bg) > 50);
     }
@@ -141,7 +145,7 @@ mod tests {
     #[test]
     fn shadow_keeps_corners_and_icon_color() {
         let (bg, white) = (Rgb([57, 255, 20]), Rgb([255, 255, 255]));
-        let img = render_icon(SIZE, SIZE, bg, white, Some(SHADOW)).unwrap();
+        let img = render_icon(ROBOT, SIZE, SIZE, bg, white, Some(SHADOW)).unwrap();
         assert_eq!(*img.get_pixel(0, 0), bg);
         assert_eq!(*img.get_pixel(SIZE - 1, SIZE - 1), bg);
         assert!(img.pixels().filter(|p| **p == white).count() > 300);
@@ -149,7 +153,22 @@ mod tests {
 
     #[test]
     fn small_keys_still_render() {
-        let img = render_icon(10, 10, BG, FG, None).unwrap();
+        let img = render_icon(ROBOT, 10, 10, BG, FG, None).unwrap();
         assert_eq!(img.dimensions(), (10, 10));
+    }
+
+    #[test]
+    fn every_embedded_icon_renders() {
+        for svg in [ROBOT, WALK] {
+            let img = render_icon(svg, SIZE, SIZE, BG, FG, None).unwrap();
+            assert!(img.pixels().filter(|p| **p == FG).count() > 100);
+        }
+    }
+
+    #[test]
+    fn different_icons_draw_different_shapes() {
+        let robot = render_icon(ROBOT, SIZE, SIZE, BG, FG, None).unwrap();
+        let walk = render_icon(WALK, SIZE, SIZE, BG, FG, None).unwrap();
+        assert_ne!(robot, walk);
     }
 }

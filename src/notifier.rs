@@ -1,4 +1,5 @@
 //! Decide whether the notification key lights up and where a press should go.
+use crate::light::Light;
 use crate::snapshot::{Agent, AgentStatus};
 
 /// Agents waiting for the user, in sidebar order: blocked on a question or
@@ -19,24 +20,12 @@ pub fn next_target<'a>(waiting: &[&'a Agent], last_focused: Option<&str>) -> Opt
     waiting.get(after_last % waiting.len().max(1)).copied()
 }
 
-/// What the notification key shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Light {
-    /// herdr answered and nobody is waiting.
-    Clear,
-    /// At least one agent waits for a reply.
-    Waiting,
-    /// The last herdr query failed, so the state is unknown.
-    Unreachable,
-}
-
-pub fn light(agents: &[Agent], herdr_reachable: bool) -> Light {
-    if !herdr_reachable {
-        Light::Unreachable
-    } else if waiting(agents).is_empty() {
+/// Lit while at least one agent waits for the user.
+pub fn light(agents: &[Agent]) -> Light {
+    if waiting(agents).is_empty() {
         Light::Clear
     } else {
-        Light::Waiting
+        Light::Attention
     }
 }
 
@@ -76,7 +65,7 @@ mod tests {
     #[test]
     fn a_done_agent_alone_lights_the_key() {
         let done = [agent("a", AgentStatus::Done)];
-        assert_eq!(light(&done, true), Light::Waiting);
+        assert_eq!(light(&done), Light::Attention);
     }
 
     #[test]
@@ -117,17 +106,15 @@ mod tests {
     }
 
     #[test]
-    fn light_reflects_waiting_agents_and_reachability() {
+    fn light_reflects_waiting_agents() {
         let idle = [agent("a", AgentStatus::Idle)];
         let blocked = [
             agent("a", AgentStatus::Idle),
             agent("b", AgentStatus::Blocked),
         ];
-        assert_eq!(light(&[], true), Light::Clear);
-        assert_eq!(light(&idle, true), Light::Clear);
-        assert_eq!(light(&blocked, true), Light::Waiting);
-        assert_eq!(light(&blocked, false), Light::Unreachable);
-        assert_eq!(light(&idle, false), Light::Unreachable);
+        assert_eq!(light(&[]), Light::Clear);
+        assert_eq!(light(&idle), Light::Clear);
+        assert_eq!(light(&blocked), Light::Attention);
     }
 
     #[test]

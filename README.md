@@ -41,17 +41,17 @@ Run the reply notifier (herdr must be running, `herdr` and `i3-msg` must be on `
 cargo run --release
 ```
 
-- The top-left key always shows a robot icon; its background tells the state:
-  - black: no agent needs you
-  - orange: an agent is waiting for you — `blocked` on a question or permission prompt,
-    or `done` with a turn you have not looked at yet
-  - gray: herdr cannot be reached
-- Pressing it focuses the herdr terminal window in i3 (X11 class `com.mitchellh.ghostty`) and
-  runs `herdr agent focus` on a waiting agent. Pressing again moves to the next waiting agent,
-  in sidebar order. With nobody waiting, it only switches to the herdr window.
-- The state is refreshed every second; Ctrl-C or SIGTERM clears the key.
+Every key shows an icon; its background tells the state: black = nothing needs you,
+orange = something does, gray = the key's data source cannot be reached.
+Ctrl-C or SIGTERM clears the keys.
 
-The key, color and window class are constants at the top of `src/main.rs`.
+| Key | Icon | Orange when | Press |
+| --- | --- | --- | --- |
+| 0 (top-left) | robot | a herdr agent waits for you: `blocked` on a question or permission prompt, or `done` with a turn you have not looked at yet | focuses the herdr window in i3 (X11 class `com.mitchellh.ghostty`) and runs `herdr agent focus` on a waiting agent; pressing again moves to the next one, in sidebar order |
+| 1 | walk | stand-coach (my own sitting coach, from my dotfiles) says you have sat too long (`too_long` in `~/.config/stand-coach/stand-coach.py --bar`) | runs `stand-coach.py --toggle`, the same "stood / sat" dialog as clicking the eww bar |
+
+herdr is polled every second, stand-coach every 30 seconds (as the eww bar does).
+Key positions and colors are constants at the top of `src/main.rs`; each key lives in `src/keys/`.
 
 ## Autostart (systemd user unit)
 
@@ -83,5 +83,5 @@ Keep every key looking like part of one set:
 
 MIT
 
-`assets/robot-outline.svg` is from [Material Design Icons](https://github.com/Templarian/MaterialDesign)
+The icons in `assets/` are from [Material Design Icons](https://github.com/Templarian/MaterialDesign)
 by Pictogrammers, licensed under the Apache License 2.0.
