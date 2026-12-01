@@ -11,6 +11,8 @@ pub const ROBOT: &str = include_str!("../assets/robot-outline.svg");
 pub const WALK: &str = include_str!("../assets/walk.svg");
 /// `calendar-outline`, the eww bar's next-meeting glyph.
 pub const CALENDAR: &str = include_str!("../assets/calendar-outline.svg");
+/// `source-pull`, for my pull requests (the bar has no PR glyph).
+pub const PULL: &str = include_str!("../assets/source-pull.svg");
 /// Share of the key's shorter side the icon spans.
 const ICON_SCALE: f32 = 0.78;
 /// Sub-pixel offsets (added to the shadow offset) stamped to soften the shadow edge.
@@ -161,7 +163,7 @@ mod tests {
 
     #[test]
     fn every_embedded_icon_renders() {
-        for svg in [ROBOT, WALK, CALENDAR] {
+        for svg in [ROBOT, WALK, CALENDAR, PULL] {
             let img = render_icon(svg, SIZE, SIZE, BG, FG, None).unwrap();
             assert!(img.pixels().filter(|p| **p == FG).count() > 100);
         }

@@ -1,3 +1,4 @@
+pub mod cycle;
 pub mod herdr;
 pub mod i3;
 pub mod icon;
@@ -5,5 +6,6 @@ pub mod keys;
 pub mod light;
 pub mod meeting;
 pub mod notifier;
+pub mod pulls;
 pub mod snapshot;
 pub mod stand;

@@ -1,13 +1,24 @@
 //! A key on the deck: where its state comes from, what it lights up for, and
 //! what a press does. `Slot` adds what every key shares: refreshing on its own
 //! interval, turning gray when the source fails, and redrawing only on change.
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use crate::light::Light;
 
 pub mod agents;
 pub mod meeting;
+pub mod pulls;
 pub mod stand;
+
+/// Start a command a press triggers (a dialog, the browser) without waiting
+/// for it, so the deck keeps reading keys. A thread reaps it so no zombie is
+/// left behind.
+pub fn spawn_detached(command: &mut Command) -> std::io::Result<()> {
+    let mut child = command.spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
 
 pub trait Key {
     /// Short name for log lines.
