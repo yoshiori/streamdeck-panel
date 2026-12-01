@@ -5,6 +5,7 @@
 //! - key 0 (top-left): a herdr agent waits for you; a press jumps to it.
 //! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
+//! - key 3: one of my open PRs needs me; a press opens it, then the next one.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -16,6 +17,7 @@ use image::{DynamicImage, Rgb};
 use streamdeck_panel::icon::{Shadow, render_icon};
 use streamdeck_panel::keys::agents::AgentsKey;
 use streamdeck_panel::keys::meeting::MeetingKey;
+use streamdeck_panel::keys::pulls::PullsKey;
 use streamdeck_panel::keys::stand::StandKey;
 use streamdeck_panel::keys::{Key, Slot};
 use streamdeck_panel::light::Light;
@@ -23,6 +25,7 @@ use streamdeck_panel::light::Light;
 const AGENTS_KEY: u8 = 0;
 const STAND_KEY: u8 = 1;
 const MEETING_KEY: u8 = 2;
+const PULLS_KEY: u8 = 3;
 /// Black while nothing needs attention, so only the attention state draws the eye.
 const CLEAR_COLOR: Rgb<u8> = Rgb([0, 0, 0]);
 /// Neon background with a white icon, for a cyberpunk look.
@@ -87,6 +90,7 @@ fn main() -> anyhow::Result<()> {
         Slot::new(AGENTS_KEY, Box::new(AgentsKey::default()) as Box<dyn Key>),
         Slot::new(STAND_KEY, Box::new(StandKey::new()?)),
         Slot::new(MEETING_KEY, Box::new(MeetingKey::new()?)),
+        Slot::new(PULLS_KEY, Box::new(PullsKey::default())),
     ];
     let reader = deck.get_reader();
 

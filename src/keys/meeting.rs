@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 
-use super::Key;
+use super::{Key, spawn_detached};
 use crate::icon;
 use crate::light::Light;
 use crate::meeting::{NextMeeting, light, link, parse_next_meeting};
@@ -73,13 +73,8 @@ impl Key for MeetingKey {
             eprintln!("streamdeck-panel: meeting: key pressed, no meeting link to open");
             return;
         };
-        // xdg-open hands the URL to the browser and may wait on it, so it runs
-        // detached; a thread reaps it so no zombie is left behind.
-        match Command::new("xdg-open").arg(url).spawn() {
-            Ok(mut child) => {
-                eprintln!("streamdeck-panel: meeting: key pressed, opening the meeting link");
-                std::thread::spawn(move || child.wait());
-            }
+        match spawn_detached(Command::new("xdg-open").arg(url)) {
+            Ok(()) => eprintln!("streamdeck-panel: meeting: key pressed, opening the meeting link"),
             Err(err) => eprintln!("streamdeck-panel: meeting: failed to run xdg-open: {err}"),
         }
     }

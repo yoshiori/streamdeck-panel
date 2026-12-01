@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 
-use super::Key;
+use super::{Key, spawn_detached};
 use crate::icon;
 use crate::light::Light;
 use crate::stand::{StandBar, light, parse_bar};
@@ -72,13 +72,9 @@ impl Key for StandKey {
     }
 
     fn press(&mut self) {
-        // --toggle shows a zenity dialog and waits for the answer, so it runs
-        // detached; a thread reaps it so no zombie is left behind.
-        match Command::new(&self.script).arg("--toggle").spawn() {
-            Ok(mut child) => {
-                eprintln!("streamdeck-panel: stand: key pressed, asking stood/sat");
-                std::thread::spawn(move || child.wait());
-            }
+        // --toggle shows a zenity dialog and waits for the answer.
+        match spawn_detached(Command::new(&self.script).arg("--toggle")) {
+            Ok(()) => eprintln!("streamdeck-panel: stand: key pressed, asking stood/sat"),
             Err(err) => eprintln!(
                 "streamdeck-panel: stand: failed to run {} --toggle: {err}",
                 self.script.display()

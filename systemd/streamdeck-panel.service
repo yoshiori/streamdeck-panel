@@ -1,5 +1,5 @@
 [Unit]
-Description=Stream Deck keys that light up when something needs you (herdr agents, stand-coach, next meeting)
+Description=Stream Deck keys that light up when something needs you (herdr agents, stand-coach, next meeting, my PRs)
 # Keys stay blank (and errors are logged) while the herdr server is not running,
 # so there is no ordering dependency on herdr itself.
 

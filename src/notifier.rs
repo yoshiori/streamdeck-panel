@@ -1,4 +1,5 @@
 //! Decide whether the notification key lights up and where a press should go.
+use crate::cycle::next_after;
 use crate::light::Light;
 use crate::snapshot::{Agent, AgentStatus};
 
@@ -14,10 +15,7 @@ pub fn waiting(agents: &[Agent]) -> Vec<&Agent> {
 /// The waiting agent to jump to on the next press: the one after `last_focused`
 /// (wrapping around), or the first one when `last_focused` is no longer waiting.
 pub fn next_target<'a>(waiting: &[&'a Agent], last_focused: Option<&str>) -> Option<&'a Agent> {
-    let after_last = last_focused
-        .and_then(|pane| waiting.iter().position(|a| a.pane_id == pane))
-        .map_or(0, |i| i + 1);
-    waiting.get(after_last % waiting.len().max(1)).copied()
+    next_after(waiting, last_focused, |a| &a.pane_id)
 }
 
 /// Lit while at least one agent waits for the user.
