@@ -2,7 +2,8 @@
 //! its state: black when nothing needs you, orange when something does, gray
 //! when its data source cannot be reached.
 //!
-//! - key 0 (top-left): a herdr agent waits for you; a press jumps to it.
+//! - key 0 (top-left): a herdr agent waits for you, in herdr's colors (red = blocked,
+//!   teal = done); a press jumps to it.
 //! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
 //! - key 3: one of my open PRs needs me; a press opens it, then the next one.
@@ -40,6 +41,15 @@ const NEON_ICON_SHADOW: Shadow = Shadow {
     opacity: 0.45,
     offset: 2.0,
 };
+/// herdr's dracula theme status colors (`red` for blocked, `teal` for done,
+/// from herdr's `Palette::dracula`), so the agent key matches the sidebar.
+/// Copied by hand: herdr does not expose its palette, so a theme change in
+/// herdr needs a change here.
+const AGENT_BLOCKED_COLOR: Rgb<u8> = Rgb([255, 85, 85]);
+const AGENT_DONE_COLOR: Rgb<u8> = Rgb([139, 233, 253]);
+/// White is hard to read on the pale teal, so the icon takes dracula's
+/// background color there instead.
+const AGENT_DONE_ICON_COLOR: Rgb<u8> = Rgb([40, 42, 54]);
 const UNREACHABLE_COLOR: Rgb<u8> = Rgb([43, 43, 43]);
 const UNREACHABLE_ICON_COLOR: Rgb<u8> = Rgb([110, 110, 110]);
 /// Upper bound on how long a key press waits before it is handled.
@@ -77,6 +87,8 @@ fn main() -> anyhow::Result<()> {
         let (background, foreground, shadow) = match light {
             Light::Clear => (CLEAR_COLOR, ICON_COLOR, None),
             Light::Attention => (ATTENTION_COLOR, ICON_COLOR, Some(NEON_ICON_SHADOW)),
+            Light::AgentBlocked => (AGENT_BLOCKED_COLOR, ICON_COLOR, Some(NEON_ICON_SHADOW)),
+            Light::AgentDone => (AGENT_DONE_COLOR, AGENT_DONE_ICON_COLOR, None),
             Light::Unreachable => (UNREACHABLE_COLOR, UNREACHABLE_ICON_COLOR, None),
         };
         render_icon(
