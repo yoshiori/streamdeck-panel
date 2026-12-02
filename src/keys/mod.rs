@@ -2,14 +2,41 @@
 //! what a press does. `Slot` adds what every key shares: refreshing on its own
 //! interval, turning gray when the source fails, and redrawing only on change.
 use std::process::Command;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+use image::RgbImage;
 
 use crate::light::Light;
 
 pub mod agents;
 pub mod meeting;
+pub mod nowplaying;
 pub mod pulls;
 pub mod stand;
+
+/// A picture drawn over the whole key instead of the icon, for keys that show
+/// content itself (album art). Already sized to the key.
+#[derive(Debug, Clone)]
+pub struct Picture {
+    /// Names what the picture shows; the key is redrawn only when it changes,
+    /// so comparing the pixels every poll is not needed.
+    pub id: String,
+    pub image: Arc<RgbImage>,
+}
+
+impl PartialEq for Picture {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+/// What a key shows: its icon on the background for a light, or a picture.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Face {
+    Icon(Light),
+    Picture(Picture),
+}
 
 /// Start a command a press triggers (a dialog, the browser) without waiting
 /// for it, so the deck keeps reading keys. A thread reaps it so no zombie is
@@ -32,6 +59,11 @@ pub trait Key {
     fn refresh(&mut self) -> anyhow::Result<()>;
     /// The light for the last successfully fetched state.
     fn light(&self) -> Light;
+    /// A picture to show instead of the icon while the source is reachable.
+    /// Most keys only have an icon.
+    fn picture(&self) -> Option<Picture> {
+        None
+    }
     /// Handle a press. Failures are logged, never fatal: the deck keeps running.
     fn press(&mut self);
 }
@@ -41,7 +73,7 @@ pub struct Slot {
     key: Box<dyn Key>,
     last_refresh: Option<Instant>,
     last_error: Option<String>,
-    shown: Option<Light>,
+    shown: Option<Face>,
 }
 
 impl Slot {
@@ -59,9 +91,9 @@ impl Slot {
         self.key.icon()
     }
 
-    /// Refresh when due and return the light to draw, or `None` when the key
+    /// Refresh when due and return the face to draw, or `None` when the key
     /// already shows it.
-    pub fn poll(&mut self, now: Instant) -> Option<Light> {
+    pub fn poll(&mut self, now: Instant) -> Option<Face> {
         let due = self
             .last_refresh
             .is_none_or(|t| now.duration_since(t) >= self.key.interval());
@@ -70,14 +102,17 @@ impl Slot {
             self.refresh();
         }
         let next = if self.last_error.is_some() {
-            Light::Unreachable
+            Face::Icon(Light::Unreachable)
         } else {
-            self.key.light()
+            self.key
+                .picture()
+                .map_or_else(|| Face::Icon(self.key.light()), Face::Picture)
         };
-        (self.shown != Some(next)).then(|| {
-            self.shown = Some(next);
-            next
-        })
+        if self.shown.as_ref() == Some(&next) {
+            return None;
+        }
+        self.shown = Some(next.clone());
+        Some(next)
     }
 
     pub fn press(&mut self) {
@@ -122,6 +157,7 @@ mod tests {
         results: VecDeque<Result<Light, String>>,
         refreshes: usize,
         presses: usize,
+        picture: Option<Picture>,
     }
 
     struct FakeKey {
@@ -153,6 +189,9 @@ mod tests {
         fn light(&self) -> Light {
             self.light
         }
+        fn picture(&self) -> Option<Picture> {
+            self.script.borrow().picture.clone()
+        }
         fn press(&mut self) {
             self.script.borrow_mut().presses += 1;
         }
@@ -175,7 +214,10 @@ mod tests {
     #[test]
     fn first_poll_refreshes_and_draws() {
         let (mut slot, script) = slot([Ok(Light::Attention)]);
-        assert_eq!(slot.poll(Instant::now()), Some(Light::Attention));
+        assert_eq!(
+            slot.poll(Instant::now()),
+            Some(Face::Icon(Light::Attention))
+        );
         assert_eq!(script.borrow().refreshes, 1);
     }
 
@@ -194,9 +236,12 @@ mod tests {
     fn redraws_only_when_the_light_changes() {
         let (mut slot, _) = slot([Ok(Light::Clear), Ok(Light::Clear), Ok(Light::Attention)]);
         let start = Instant::now();
-        assert_eq!(slot.poll(start), Some(Light::Clear));
+        assert_eq!(slot.poll(start), Some(Face::Icon(Light::Clear)));
         assert_eq!(slot.poll(start + INTERVAL), None);
-        assert_eq!(slot.poll(start + INTERVAL * 2), Some(Light::Attention));
+        assert_eq!(
+            slot.poll(start + INTERVAL * 2),
+            Some(Face::Icon(Light::Attention))
+        );
     }
 
     #[test]
@@ -207,9 +252,53 @@ mod tests {
             Ok(Light::Attention),
         ]);
         let start = Instant::now();
-        assert_eq!(slot.poll(start), Some(Light::Attention));
-        assert_eq!(slot.poll(start + INTERVAL), Some(Light::Unreachable));
-        assert_eq!(slot.poll(start + INTERVAL * 2), Some(Light::Attention));
+        assert_eq!(slot.poll(start), Some(Face::Icon(Light::Attention)));
+        assert_eq!(
+            slot.poll(start + INTERVAL),
+            Some(Face::Icon(Light::Unreachable))
+        );
+        assert_eq!(
+            slot.poll(start + INTERVAL * 2),
+            Some(Face::Icon(Light::Attention))
+        );
+    }
+
+    fn picture(id: &str) -> Picture {
+        Picture {
+            id: id.to_string(),
+            image: Arc::new(RgbImage::new(1, 1)),
+        }
+    }
+
+    #[test]
+    fn a_picture_replaces_the_icon_and_redraws_only_when_its_id_changes() {
+        let (mut slot, script) = slot([Ok(Light::Clear), Ok(Light::Clear), Ok(Light::Clear)]);
+        let start = Instant::now();
+        script.borrow_mut().picture = Some(picture("a"));
+        assert_eq!(slot.poll(start), Some(Face::Picture(picture("a"))));
+        assert_eq!(slot.poll(start + INTERVAL), None);
+        script.borrow_mut().picture = Some(picture("b"));
+        assert_eq!(
+            slot.poll(start + INTERVAL * 2),
+            Some(Face::Picture(picture("b")))
+        );
+        script.borrow_mut().picture = None;
+        assert_eq!(
+            slot.poll(start + INTERVAL * 2),
+            Some(Face::Icon(Light::Clear))
+        );
+    }
+
+    #[test]
+    fn a_failing_source_shows_gray_even_with_a_picture() {
+        let (mut slot, script) = slot([Ok(Light::Clear), Err("down".into())]);
+        let start = Instant::now();
+        script.borrow_mut().picture = Some(picture("a"));
+        slot.poll(start);
+        assert_eq!(
+            slot.poll(start + INTERVAL),
+            Some(Face::Icon(Light::Unreachable))
+        );
     }
 
     #[test]

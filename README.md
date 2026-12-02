@@ -51,10 +51,13 @@ Ctrl-C or SIGTERM clears the keys.
 | 1 | walk | stand-coach (my own sitting coach, from my dotfiles) says you have sat too long (`too_long` in `~/.config/stand-coach/stand-coach.py --bar`) | runs `stand-coach.py --toggle`, the same "stood / sat" dialog as clicking the eww bar |
 | 2 | calendar-outline | the next meeting starts within ten minutes (`"state": "imminent"` from the eww bar's `~/.config/eww/scripts/next-meeting.py`, from my dotfiles) | opens the meeting's Meet link (`"url"`, https only) with `xdg-open`; the link names the calendar account as `authuser`, so the default browser can route work meetings to a work profile |
 | 3 | source-pull | one of my open PRs (any org, from `gh api graphql`) needs me: CI failed, changes requested, or approved + mergeable + green without auto-merge. Drafts never count | opens it in the browser with `xdg-open`; pressing again moves to the next one |
+| 4 | music-note-outline | never: it shows the cover of what is playing (from `playerctl`, Vivaldi excluded) over the whole key, dimmed while paused, and the music note when nothing plays | runs `playerctl --player <that player> play-pause` |
 
 herdr is polled every second, stand-coach every 30 seconds and the next meeting every minute
 (the last two as the eww bar does). GitHub is asked every 2 minutes on a background thread,
 with a 30-second timeout, so a slow API never delays key presses; `gh` must be logged in.
+playerctl is asked every 2 seconds; covers (https or file URLs only) are downloaded with `curl`
+on a background thread.
 Key positions and colors are constants at the top of `src/main.rs`; each key lives in `src/keys/`.
 
 ## Autostart (systemd user unit)
@@ -82,6 +85,8 @@ Keep every key looking like part of one set:
 - The background color means state, the same on every key: black = normal,
   orange = needs attention, gray = data source unreachable. Do not use it for categories.
 - Store the SVG under `assets/` and render it with resvg (see `src/icon.rs`).
+- Exception: a key that shows content itself (the now-playing cover) may fill the key with that
+  picture. With nothing to show, it falls back to its MDI icon on the normal background.
 
 ## License
 
