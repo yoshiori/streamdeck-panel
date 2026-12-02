@@ -6,6 +6,7 @@
 //! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
 //! - key 3: one of my open PRs needs me; a press opens it, then the next one.
+//! - key 4: the cover of what is playing (dimmed while paused); a press toggles play/pause.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -17,15 +18,17 @@ use image::{DynamicImage, Rgb};
 use streamdeck_panel::icon::{Shadow, render_icon};
 use streamdeck_panel::keys::agents::AgentsKey;
 use streamdeck_panel::keys::meeting::MeetingKey;
+use streamdeck_panel::keys::nowplaying::NowPlayingKey;
 use streamdeck_panel::keys::pulls::PullsKey;
 use streamdeck_panel::keys::stand::StandKey;
-use streamdeck_panel::keys::{Key, Slot};
+use streamdeck_panel::keys::{Face, Key, Slot};
 use streamdeck_panel::light::Light;
 
 const AGENTS_KEY: u8 = 0;
 const STAND_KEY: u8 = 1;
 const MEETING_KEY: u8 = 2;
 const PULLS_KEY: u8 = 3;
+const NOWPLAYING_KEY: u8 = 4;
 /// Black while nothing needs attention, so only the attention state draws the eye.
 const CLEAR_COLOR: Rgb<u8> = Rgb([0, 0, 0]);
 /// Neon background with a white icon, for a cyberpunk look.
@@ -91,6 +94,7 @@ fn main() -> anyhow::Result<()> {
         Slot::new(STAND_KEY, Box::new(StandKey::new()?)),
         Slot::new(MEETING_KEY, Box::new(MeetingKey::new()?)),
         Slot::new(PULLS_KEY, Box::new(PullsKey::default())),
+        Slot::new(NOWPLAYING_KEY, Box::new(NowPlayingKey::new(width as u32))),
     ];
     let reader = deck.get_reader();
 
@@ -98,8 +102,12 @@ fn main() -> anyhow::Result<()> {
         let now = Instant::now();
         let mut changed = false;
         for slot in &mut slots {
-            if let Some(light) = slot.poll(now) {
-                deck.set_button_image(slot.index, key_image(slot.icon(), light)?)?;
+            if let Some(face) = slot.poll(now) {
+                let image = match face {
+                    Face::Icon(light) => key_image(slot.icon(), light)?,
+                    Face::Picture(picture) => DynamicImage::ImageRgb8((*picture.image).clone()),
+                };
+                deck.set_button_image(slot.index, image)?;
                 changed = true;
             }
         }
