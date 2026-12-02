@@ -6,7 +6,7 @@
 //! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
 //! - key 3: one of my open PRs needs me; a press opens it, then the next one.
-//! - key 4: the cover of what is playing (dimmed while paused); a press toggles play/pause.
+//! - key 5 (second row, left): the cover of what is playing (dimmed while paused); a press toggles play/pause.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -28,7 +28,7 @@ const AGENTS_KEY: u8 = 0;
 const STAND_KEY: u8 = 1;
 const MEETING_KEY: u8 = 2;
 const PULLS_KEY: u8 = 3;
-const NOWPLAYING_KEY: u8 = 4;
+const NOWPLAYING_KEY: u8 = 5;
 /// Black while nothing needs attention, so only the attention state draws the eye.
 const CLEAR_COLOR: Rgb<u8> = Rgb([0, 0, 0]);
 /// Neon background with a white icon, for a cyberpunk look.
