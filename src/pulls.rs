@@ -120,6 +120,27 @@ pub fn needs_me(pull: &Pull) -> bool {
     ci_failed || changes_requested || ready_to_merge
 }
 
+/// The part of the browser window's title that identifies this PR's page.
+/// GitHub titles it "<title> by <author> · Pull Request #<n> · <owner>/<repo>";
+/// only the end is fixed, since the PR title can change.
+pub fn window_title_part(url: &str) -> Option<String> {
+    let path = url.strip_prefix("https://github.com/")?;
+    let mut parts = path.split('/');
+    let (Some(owner), Some(repo), Some("pull"), Some(number), None) = (
+        parts.next(),
+        parts.next(),
+        parts.next(),
+        parts.next(),
+        parts.next(),
+    ) else {
+        return None;
+    };
+    if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some(format!("Pull Request #{number} · {owner}/{repo}"))
+}
+
 pub fn light(pulls: &[Pull]) -> Light {
     if pulls.iter().any(needs_me) {
         Light::Attention
@@ -281,5 +302,30 @@ mod tests {
         assert_eq!(light(&[]), Light::Clear);
         assert_eq!(light(&[pull()]), Light::Clear);
         assert_eq!(light(&[pull(), failed]), Light::Attention);
+    }
+
+    #[test]
+    fn window_title_names_the_pull_and_its_repository() {
+        assert_eq!(
+            window_title_part("https://github.com/org/app/pull/12").as_deref(),
+            Some("Pull Request #12 · org/app")
+        );
+    }
+
+    #[test]
+    fn non_pull_urls_have_no_window_title() {
+        assert_eq!(
+            window_title_part("https://github.com/org/app/issues/12"),
+            None
+        );
+        assert_eq!(window_title_part("https://github.com/org/app/pull/x"), None);
+        assert_eq!(
+            window_title_part("https://example.com/org/app/pull/12"),
+            None
+        );
+        assert_eq!(
+            window_title_part("https://github.com/org/app/pull/12/files"),
+            None
+        );
     }
 }
