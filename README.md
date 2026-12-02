@@ -51,7 +51,7 @@ Ctrl-C or SIGTERM clears the keys.
 | 1 | walk | stand-coach (my own sitting coach, from my dotfiles) says you have sat too long (`too_long` in `~/.config/stand-coach/stand-coach.py --bar`) | runs `stand-coach.py --toggle`, the same "stood / sat" dialog as clicking the eww bar |
 | 2 | calendar-outline | the next meeting starts within ten minutes (`"state": "imminent"` from the eww bar's `~/.config/eww/scripts/next-meeting.py`, from my dotfiles) | opens the meeting's Meet link (`"url"`, https only) with `xdg-open`; the link names the calendar account as `authuser`, so the default browser can route work meetings to a work profile |
 | 3 | source-pull | one of my open PRs (any org, from `gh api graphql`) needs me: CI failed, changes requested, or approved + mergeable + green without auto-merge. Drafts never count | opens it in the browser with `xdg-open`; pressing again moves to the next one |
-| 4 | music-note-outline | never: it shows the cover of what is playing (from `playerctl`, Vivaldi excluded) over the whole key, dimmed while paused, and the music note when nothing plays | runs `playerctl --player <that player> play-pause` |
+| 5 (second row, left) | music-note-outline | never: it shows the cover of what is playing (from `playerctl`, Vivaldi excluded) over the whole key, dimmed while paused, and the music note when nothing plays | runs `playerctl --player <that player> play-pause` |
 
 herdr is polled every second, stand-coach every 30 seconds and the next meeting every minute
 (the last two as the eww bar does). GitHub is asked every 2 minutes on a background thread,
