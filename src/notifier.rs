@@ -18,12 +18,16 @@ pub fn next_target<'a>(waiting: &[&'a Agent], last_focused: Option<&str>) -> Opt
     next_after(waiting, last_focused, |a| &a.pane_id)
 }
 
-/// Lit while at least one agent waits for the user.
+/// Lit while at least one agent waits for the user, in the color herdr shows
+/// for it. A blocked agent wins: it cannot go on until the user answers.
 pub fn light(agents: &[Agent]) -> Light {
-    if waiting(agents).is_empty() {
-        Light::Clear
+    let has = |status| agents.iter().any(|a| a.status == status);
+    if has(AgentStatus::Blocked) {
+        Light::AgentBlocked
+    } else if has(AgentStatus::Done) {
+        Light::AgentDone
     } else {
-        Light::Attention
+        Light::Clear
     }
 }
 
@@ -61,9 +65,18 @@ mod tests {
     }
 
     #[test]
-    fn a_done_agent_alone_lights_the_key() {
+    fn a_done_agent_alone_lights_the_key_in_herdr_done_color() {
         let done = [agent("a", AgentStatus::Done)];
-        assert_eq!(light(&done), Light::Attention);
+        assert_eq!(light(&done), Light::AgentDone);
+    }
+
+    #[test]
+    fn blocked_wins_over_done() {
+        let both = [
+            agent("a", AgentStatus::Done),
+            agent("b", AgentStatus::Blocked),
+        ];
+        assert_eq!(light(&both), Light::AgentBlocked);
     }
 
     #[test]
@@ -112,7 +125,7 @@ mod tests {
         ];
         assert_eq!(light(&[]), Light::Clear);
         assert_eq!(light(&idle), Light::Clear);
-        assert_eq!(light(&blocked), Light::Attention);
+        assert_eq!(light(&blocked), Light::AgentBlocked);
     }
 
     #[test]

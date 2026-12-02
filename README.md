@@ -42,12 +42,13 @@ cargo run --release
 ```
 
 Every key shows an icon; its background tells the state: black = nothing needs you,
-orange = something does, gray = the key's data source cannot be reached.
+orange = something does, gray = the key's data source cannot be reached. The herdr agent key
+uses herdr's own colors instead of orange: red = an agent is blocked, pale teal = an agent is done.
 Ctrl-C or SIGTERM clears the keys.
 
 | Key | Icon | Orange when | Press |
 | --- | --- | --- | --- |
-| 0 (top-left) | robot | a herdr agent waits for you: `blocked` on a question or permission prompt, or `done` with a turn you have not looked at yet | focuses the herdr window in i3 (X11 class `com.mitchellh.ghostty`) and runs `herdr agent focus` on a waiting agent; pressing again moves to the next one, in sidebar order |
+| 0 (top-left) | robot | a herdr agent waits for you, in herdr's dracula colors: red when one is `blocked` on a question or permission prompt (this wins), pale teal when one is `done` with a turn you have not looked at yet | focuses the herdr window in i3 (X11 class `com.mitchellh.ghostty`) and runs `herdr agent focus` on a waiting agent; pressing again moves to the next one, in sidebar order |
 | 1 | walk | stand-coach (my own sitting coach, from my dotfiles) says you have sat too long (`too_long` in `~/.config/stand-coach/stand-coach.py --bar`) | runs `stand-coach.py --toggle`, the same "stood / sat" dialog as clicking the eww bar |
 | 2 | calendar-outline | the next meeting starts within ten minutes (`"state": "imminent"` from the eww bar's `~/.config/eww/scripts/next-meeting.py`, from my dotfiles) | opens the meeting's Meet link (`"url"`, https only) with `xdg-open`; the link names the calendar account as `authuser`, so the default browser can route work meetings to a work profile |
 | 3 | source-pull | one of my open PRs (any org, from `gh api graphql`) needs me: CI failed, changes requested, or approved + mergeable + green without auto-merge. Drafts never count | opens it in the browser with `xdg-open`; pressing again moves to the next one |
@@ -84,6 +85,9 @@ Keep every key looking like part of one set:
   (black, 45% opacity, 2px) only on bright backgrounds.
 - The background color means state, the same on every key: black = normal,
   orange = needs attention, gray = data source unreachable. Do not use it for categories.
+- Exception: the herdr agent key uses herdr's status colors (red = blocked, pale teal = done,
+  with a dark icon on the teal), so the key and the herdr sidebar agree. They are copied from
+  herdr's dracula theme in `src/main.rs`; change them there if the herdr theme changes.
 - Store the SVG under `assets/` and render it with resvg (see `src/icon.rs`).
 - Exception: a key that shows content itself (the now-playing cover) may fill the key with that
   picture. With nothing to show, it falls back to its MDI icon on the normal background.
