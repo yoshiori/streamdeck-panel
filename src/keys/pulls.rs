@@ -1,6 +1,6 @@
 //! The PR key: lit while one of my open PRs needs me (CI failed, changes
-//! requested, or ready to merge). A press opens it in the browser; further
-//! presses cycle through them.
+//! requested, or ready to merge). A press opens it in the browser and brings
+//! that window to the front; further presses cycle through them.
 //!
 //! GitHub can be slow, so the query runs on its own thread with a timeout and
 //! the key only checks for its result, never blocking the deck's input loop.
@@ -12,9 +12,10 @@ use anyhow::{Context, anyhow, bail};
 
 use super::{Key, spawn_detached};
 use crate::cycle::next_after;
+use crate::i3::{focus_when_it_appears, focus_window_by_title_part};
 use crate::icon;
 use crate::light::Light;
-use crate::pulls::{Pull, QUERY, light, needs_me, parse_pulls};
+use crate::pulls::{Pull, QUERY, light, needs_me, parse_pulls, window_title_part};
 
 /// How often the key looks for a finished query.
 const POLL: Duration = Duration::from_secs(5);
@@ -104,7 +105,15 @@ impl Key for PullsKey {
             target.url
         );
         match spawn_detached(Command::new("xdg-open").arg(&target.url)) {
-            Ok(()) => self.last_opened = Some(target.url.clone()),
+            Ok(()) => {
+                self.last_opened = Some(target.url.clone());
+                // By title, like the meeting key, so either browser works.
+                if let Some(title) = window_title_part(&target.url) {
+                    std::thread::spawn(move || {
+                        focus_when_it_appears("PR", || focus_window_by_title_part(&title))
+                    });
+                }
+            }
             Err(err) => eprintln!("streamdeck-panel: pulls: failed to run xdg-open: {err}"),
         }
     }

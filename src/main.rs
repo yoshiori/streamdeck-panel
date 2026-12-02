@@ -6,7 +6,7 @@
 //!   teal = done); a press jumps to it.
 //! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
-//! - key 3: one of my open PRs needs me; a press opens it, then the next one.
+//! - key 3: one of my open PRs needs me; a press opens it and focuses its window, then the next one.
 //! - key 5 (second row, left): the cover of what is playing (dimmed while paused); a press toggles play/pause.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

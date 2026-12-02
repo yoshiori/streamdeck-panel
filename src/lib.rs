@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod cycle;
 pub mod herdr;
 pub mod i3;
