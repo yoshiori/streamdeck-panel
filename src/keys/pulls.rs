@@ -1,6 +1,6 @@
-//! The PR key: lit while one of my open PRs needs me (CI failed, changes
-//! requested, or ready to merge). A press opens it in the browser and brings
-//! that window to the front; further presses cycle through them.
+//! The PR key: lit while someone (not a bot) asks for my review on a PR.
+//! A press opens it in the browser and brings that window to the front;
+//! further presses cycle through them.
 //!
 //! GitHub can be slow, so the query runs on its own thread with a timeout and
 //! the key only checks for its result, never blocking the deck's input loop.
@@ -15,7 +15,7 @@ use crate::cycle::next_after;
 use crate::i3::{focus_when_it_appears, focus_window_by_title_part};
 use crate::icon;
 use crate::light::Light;
-use crate::pulls::{Pull, QUERY, light, needs_me, parse_pulls, window_title_part};
+use crate::pulls::{Pull, QUERY, light, parse_pulls, window_title_part};
 
 /// How often the key looks for a finished query.
 const POLL: Duration = Duration::from_secs(5);
@@ -89,9 +89,9 @@ impl Key for PullsKey {
     }
 
     fn press(&mut self) {
-        let waiting: Vec<&Pull> = self.pulls.iter().filter(|p| needs_me(p)).collect();
+        let waiting: Vec<&Pull> = self.pulls.iter().collect();
         let Some(target) = next_after(&waiting, self.last_opened.as_deref(), |p| &p.url) else {
-            eprintln!("streamdeck-panel: pulls: key pressed, no PR needs you");
+            eprintln!("streamdeck-panel: pulls: key pressed, no review is waiting");
             return;
         };
         // The URL comes from GitHub's API and goes to the browser; only

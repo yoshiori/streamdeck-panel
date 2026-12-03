@@ -6,7 +6,7 @@
 //!   teal = done); a press jumps to it.
 //! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
-//! - key 3: one of my open PRs needs me; a press opens it and focuses its window, then the next one.
+//! - key 3: someone asks for my review on a PR; a press opens it and focuses its window, then the next one.
 //! - key 5 (second row, left): the cover of what is playing (dimmed while paused); a press toggles play/pause.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,6 +50,9 @@ const AGENT_DONE_COLOR: Rgb<u8> = Rgb([139, 233, 253]);
 /// White is hard to read on the pale teal, so the icon takes dracula's
 /// background color there instead.
 const AGENT_DONE_ICON_COLOR: Rgb<u8> = Rgb([40, 42, 54]);
+/// GitHub's yellow for a pending review (Primer's attention color), so the PR
+/// key stands apart from the orange keys.
+const REVIEW_REQUESTED_COLOR: Rgb<u8> = Rgb([210, 153, 34]);
 const UNREACHABLE_COLOR: Rgb<u8> = Rgb([43, 43, 43]);
 const UNREACHABLE_ICON_COLOR: Rgb<u8> = Rgb([110, 110, 110]);
 /// Upper bound on how long a key press waits before it is handled.
@@ -89,6 +92,7 @@ fn main() -> anyhow::Result<()> {
             Light::Attention => (ATTENTION_COLOR, ICON_COLOR, Some(NEON_ICON_SHADOW)),
             Light::AgentBlocked => (AGENT_BLOCKED_COLOR, ICON_COLOR, Some(NEON_ICON_SHADOW)),
             Light::AgentDone => (AGENT_DONE_COLOR, AGENT_DONE_ICON_COLOR, None),
+            Light::ReviewRequested => (REVIEW_REQUESTED_COLOR, ICON_COLOR, Some(NEON_ICON_SHADOW)),
             Light::Unreachable => (UNREACHABLE_COLOR, UNREACHABLE_ICON_COLOR, None),
         };
         render_icon(
