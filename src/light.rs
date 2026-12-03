@@ -1,7 +1,8 @@
 //! The state a key shows. Every key uses Clear / Attention / Unreachable, so a
 //! color means the same thing wherever it appears (see "Icon guidelines" in the
-//! README). The herdr agent key is the exception: it uses herdr's own status
-//! colors so the key and the herdr sidebar agree.
+//! README). Two keys are exceptions: the herdr agent key uses herdr's own status
+//! colors so the key and the herdr sidebar agree, and the PR key uses GitHub's
+//! review-pending yellow so it is not mistaken for the other orange keys.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Light {
@@ -13,6 +14,8 @@ pub enum Light {
     AgentBlocked,
     /// A herdr agent finished a turn the user has not looked at yet (herdr's teal).
     AgentDone,
+    /// Someone asks for my review on a PR (GitHub's review-pending yellow).
+    ReviewRequested,
     /// The last query failed, so the state is unknown.
     Unreachable,
 }

@@ -1,28 +1,21 @@
-//! My open pull requests (work and personal, one GitHub search) and which of
-//! them need me now: CI failed, changes were requested, or it is ready to merge.
+//! Pull requests waiting for my review: open, not drafts, my review requested
+//! directly (not through a team), and opened by a person. Bots' dependency
+//! updates are left out; they are many and never urgent.
 use anyhow::Context;
 use serde::Deserialize;
 
 use crate::light::Light;
 
-/// `gh api graphql -f query=...`: every open PR I authored, in any org.
-/// 50 is far more than I keep open at once.
-pub const QUERY: &str = "query { search(query: \"is:pr is:open author:@me archived:false\", type: ISSUE, first: 50) { nodes { ... on PullRequest { url isDraft reviewDecision mergeable autoMergeRequest { enabledAt } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }";
+/// `gh api graphql -f query=...`: every open PR, in any org, that asks me for
+/// a review. 50 is far more than ever wait at once.
+pub const QUERY: &str = "query { search(query: \"is:pr is:open draft:false archived:false user-review-requested:@me\", type: ISSUE, first: 50) { nodes { ... on PullRequest { url author { __typename } } } } }";
+
+/// GitHub's GraphQL type for app accounts such as renovate and dependabot.
+const BOT_TYPE: &str = "Bot";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pull {
     pub url: String,
-    pub draft: bool,
-    /// `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED`, or `None` when the
-    /// repository requires no review.
-    pub review: Option<String>,
-    /// `MERGEABLE`, `CONFLICTING` or `UNKNOWN` (GitHub has not computed it yet).
-    pub mergeable: String,
-    /// Auto-merge is on, so GitHub merges it without me.
-    pub auto_merge: bool,
-    /// The head commit's combined CI state (`SUCCESS`, `FAILURE`, `ERROR`,
-    /// `PENDING`, `EXPECTED`), or `None` when it has no checks.
-    pub checks: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -43,81 +36,32 @@ struct Search {
 /// A search hit. Hits that are not pull requests come back as `{}`, so every
 /// field defaults and an empty `url` marks them.
 #[derive(Deserialize, Default)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default)]
 struct Node {
     url: String,
-    is_draft: bool,
-    review_decision: Option<String>,
-    mergeable: String,
-    auto_merge_request: Option<serde_json::Value>,
-    commits: Commits,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Commits {
-    nodes: Vec<CommitNode>,
+    /// `None` when the author's account was deleted ("ghost").
+    author: Option<Author>,
 }
 
 #[derive(Deserialize)]
-struct CommitNode {
-    commit: Commit,
+struct Author {
+    #[serde(rename = "__typename")]
+    typename: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Commit {
-    status_check_rollup: Option<Rollup>,
-}
-
-#[derive(Deserialize)]
-struct Rollup {
-    state: String,
-}
-
+/// The review requests from people, in GitHub's order.
 pub fn parse_pulls(json: &str) -> anyhow::Result<Vec<Pull>> {
     let response: Response = serde_json::from_str(json)
-        .context("GitHub's search for my open PRs returned unexpected output")?;
+        .context("GitHub's search for PRs awaiting my review returned unexpected output")?;
     Ok(response
         .data
         .search
         .nodes
         .into_iter()
         .filter(|node| !node.url.is_empty())
-        .map(|node| Pull {
-            url: node.url,
-            draft: node.is_draft,
-            review: node.review_decision,
-            mergeable: node.mergeable,
-            auto_merge: node.auto_merge_request.is_some(),
-            checks: node
-                .commits
-                .nodes
-                .into_iter()
-                .next()
-                .and_then(|n| n.commit.status_check_rollup)
-                .map(|r| r.state),
-        })
+        .filter(|node| !node.author.as_ref().is_some_and(|a| a.typename == BOT_TYPE))
+        .map(|node| Pull { url: node.url })
         .collect())
-}
-
-/// Whether this PR waits on me rather than on CI or reviewers. Drafts never
-/// do: they are still being worked on.
-pub fn needs_me(pull: &Pull) -> bool {
-    if pull.draft {
-        return false;
-    }
-    let checks = pull.checks.as_deref();
-    let ci_failed = matches!(checks, Some("FAILURE" | "ERROR"));
-    let review = pull.review.as_deref();
-    let changes_requested = review == Some("CHANGES_REQUESTED");
-    // Only an explicit approval counts: repositories without required
-    // reviews (review == None) would otherwise light for every green PR.
-    let ready_to_merge = review == Some("APPROVED")
-        && pull.mergeable == "MERGEABLE"
-        && matches!(checks, None | Some("SUCCESS"))
-        && !pull.auto_merge;
-    ci_failed || changes_requested || ready_to_merge
 }
 
 /// The part of the browser window's title that identifies this PR's page.
@@ -142,10 +86,10 @@ pub fn window_title_part(url: &str) -> Option<String> {
 }
 
 pub fn light(pulls: &[Pull]) -> Light {
-    if pulls.iter().any(needs_me) {
-        Light::Attention
-    } else {
+    if pulls.is_empty() {
         Light::Clear
+    } else {
+        Light::ReviewRequested
     }
 }
 
@@ -153,44 +97,32 @@ pub fn light(pulls: &[Pull]) -> Light {
 mod tests {
     use super::*;
 
-    /// The shape `gh api graphql` prints for QUERY.
-    const RESPONSE: &str = r#"{"data":{"search":{"nodes":[
-        {"url":"https://github.com/org/app/pull/1","isDraft":false,"reviewDecision":"REVIEW_REQUIRED","mergeable":"MERGEABLE","autoMergeRequest":{"enabledAt":"2026-11-30T00:00:00Z"},"commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"SUCCESS"}}}]}},
-        {"url":"https://github.com/me/tool/pull/2","isDraft":true,"reviewDecision":null,"mergeable":"UNKNOWN","autoMergeRequest":null,"commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}},
-        {}
-    ]}}}"#;
-
-    fn pull() -> Pull {
-        Pull {
-            url: "https://github.com/org/app/pull/1".into(),
-            draft: false,
-            review: Some("REVIEW_REQUIRED".into()),
-            mergeable: "MERGEABLE".into(),
-            auto_merge: false,
-            checks: Some("SUCCESS".into()),
-        }
+    fn pull(url: &str) -> Pull {
+        Pull { url: url.into() }
     }
 
     #[test]
-    fn parses_the_search_response_and_skips_non_pull_nodes() {
-        let pulls = parse_pulls(RESPONSE).unwrap();
+    fn keeps_requests_from_people_and_skips_bots_and_non_pull_nodes() {
+        let response = r#"{"data":{"search":{"nodes":[
+            {"url":"https://github.com/org/app/pull/1","author":{"__typename":"User"}},
+            {"url":"https://github.com/org/app/pull/2","author":{"__typename":"Bot"}},
+            {"url":"https://github.com/org/app/pull/3","author":null},
+            {}
+        ]}}}"#;
         assert_eq!(
-            pulls,
+            parse_pulls(response).unwrap(),
             [
-                Pull {
-                    auto_merge: true,
-                    ..pull()
-                },
-                Pull {
-                    url: "https://github.com/me/tool/pull/2".into(),
-                    draft: true,
-                    review: None,
-                    mergeable: "UNKNOWN".into(),
-                    auto_merge: false,
-                    checks: None,
-                },
+                pull("https://github.com/org/app/pull/1"),
+                pull("https://github.com/org/app/pull/3"),
             ]
         );
+    }
+
+    #[test]
+    fn the_query_asks_only_for_my_own_review_requests_on_ready_pulls() {
+        assert!(QUERY.contains("user-review-requested:@me"));
+        assert!(QUERY.contains("draft:false"));
+        assert!(QUERY.contains("__typename"));
     }
 
     #[test]
@@ -200,108 +132,12 @@ mod tests {
     }
 
     #[test]
-    fn waiting_on_ci_or_reviewers_does_not_need_me() {
-        assert!(!needs_me(&pull()));
-        let pending = Pull {
-            checks: Some("PENDING".into()),
-            ..pull()
-        };
-        assert!(!needs_me(&pending));
-    }
-
-    #[test]
-    fn failed_ci_needs_me() {
-        for state in ["FAILURE", "ERROR"] {
-            let failed = Pull {
-                checks: Some(state.into()),
-                ..pull()
-            };
-            assert!(needs_me(&failed), "{state}");
-        }
-    }
-
-    #[test]
-    fn requested_changes_need_me() {
-        let changes = Pull {
-            review: Some("CHANGES_REQUESTED".into()),
-            ..pull()
-        };
-        assert!(needs_me(&changes));
-    }
-
-    #[test]
-    fn approved_green_and_mergeable_needs_me_to_merge() {
-        let ready = Pull {
-            review: Some("APPROVED".into()),
-            ..pull()
-        };
-        assert!(needs_me(&ready));
-        let no_checks = Pull {
-            checks: None,
-            ..ready.clone()
-        };
-        assert!(needs_me(&no_checks));
-    }
-
-    #[test]
-    fn approved_but_not_mergeable_yet_does_not_need_me() {
-        let ready = Pull {
-            review: Some("APPROVED".into()),
-            ..pull()
-        };
-        for blocked in [
-            Pull {
-                auto_merge: true,
-                ..ready.clone()
-            },
-            Pull {
-                mergeable: "CONFLICTING".into(),
-                ..ready.clone()
-            },
-            Pull {
-                mergeable: "UNKNOWN".into(),
-                ..ready.clone()
-            },
-            Pull {
-                checks: Some("PENDING".into()),
-                ..ready.clone()
-            },
-        ] {
-            assert!(!needs_me(&blocked), "{blocked:?}");
-        }
-    }
-
-    #[test]
-    fn no_review_required_is_not_ready_to_merge_by_itself() {
-        // Personal repositories require no review, so every green PR there
-        // would otherwise keep the key lit.
-        let unreviewed = Pull {
-            review: None,
-            ..pull()
-        };
-        assert!(!needs_me(&unreviewed));
-    }
-
-    #[test]
-    fn drafts_never_need_me() {
-        let draft = Pull {
-            draft: true,
-            checks: Some("FAILURE".into()),
-            review: Some("CHANGES_REQUESTED".into()),
-            ..pull()
-        };
-        assert!(!needs_me(&draft));
-    }
-
-    #[test]
-    fn lights_when_any_pull_needs_me() {
-        let failed = Pull {
-            checks: Some("FAILURE".into()),
-            ..pull()
-        };
+    fn lights_while_any_review_waits() {
         assert_eq!(light(&[]), Light::Clear);
-        assert_eq!(light(&[pull()]), Light::Clear);
-        assert_eq!(light(&[pull(), failed]), Light::Attention);
+        assert_eq!(
+            light(&[pull("https://github.com/org/app/pull/1")]),
+            Light::ReviewRequested
+        );
     }
 
     #[test]
