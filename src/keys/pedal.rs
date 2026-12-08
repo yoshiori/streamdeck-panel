@@ -19,8 +19,9 @@ const SCRIPT: &str = ".config/pedal-challenge/pedal-challenge.py";
 const STATUS_FILE: &str = "pedal-challenge/status.json";
 /// pedal-challenge rewrites its status every second.
 const INTERVAL: Duration = Duration::from_secs(1);
-const START_ARG: &str = "--start";
-const GIVE_UP_ARG: &str = "--give-up";
+/// `--source` names this key in pedal-challenge's event log.
+const START_ARGS: &[&str] = &["--start", "--source", "streamdeck"];
+const GIVE_UP_ARGS: &[&str] = &["--give-up"];
 
 pub struct PedalKey {
     script: PathBuf,
@@ -71,8 +72,9 @@ impl PedalKey {
         Ok(())
     }
 
-    fn run_script(&self, arg: &str) {
-        match spawn_detached(Command::new(&self.script).arg(arg)) {
+    fn run_script(&self, args: &[&str]) {
+        let arg = args.join(" ");
+        match spawn_detached(Command::new(&self.script).args(args)) {
             Ok(()) => eprintln!("streamdeck-panel: pedal: ran {arg}"),
             Err(err) => eprintln!(
                 "streamdeck-panel: pedal: failed to run {} {arg}: {err} (is pedal-challenge installed (chezmoi apply)?)",
@@ -94,8 +96,8 @@ fn read_status(path: &Path) -> anyhow::Result<Option<PedalStatus>> {
 }
 
 /// The script argument a press runs: start a challenge only when none runs.
-fn press_arg(shown: Option<Shown>) -> Option<&'static str> {
-    shown.is_none().then_some(START_ARG)
+fn press_args(shown: Option<Shown>) -> Option<&'static [&'static str]> {
+    shown.is_none().then_some(START_ARGS)
 }
 
 fn unix_now() -> f64 {
@@ -131,13 +133,13 @@ impl Key for PedalKey {
     }
 
     fn press(&mut self) {
-        if let Some(arg) = press_arg(self.shown) {
-            self.run_script(arg);
+        if let Some(args) = press_args(self.shown) {
+            self.run_script(args);
         }
     }
 
     fn long_press(&mut self) {
-        self.run_script(GIVE_UP_ARG);
+        self.run_script(GIVE_UP_ARGS);
     }
 }
 
@@ -199,12 +201,12 @@ mod tests {
 
     #[test]
     fn a_press_starts_only_when_idle() {
-        assert_eq!(press_arg(None), Some(START_ARG));
+        assert_eq!(press_args(None), Some(START_ARGS));
         let running = Shown {
             phase: Phase::Running,
             step: 0,
         };
-        assert_eq!(press_arg(Some(running)), None);
+        assert_eq!(press_args(Some(running)), None);
     }
 
     fn temp_file(name: &str) -> PathBuf {
