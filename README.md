@@ -53,12 +53,14 @@ Ctrl-C or SIGTERM clears the keys.
 | 2 | calendar-outline | the next meeting starts within ten minutes (`"state": "imminent"` from the eww bar's `~/.config/eww/scripts/next-meeting.py`, from my dotfiles) | first moves the default audio output from the Nothing Headphone (1) to the display (HDMI) if the headphones are the default, then opens the meeting's Meet link (`"url"`, https only) with `xdg-open` (the link names the calendar account as `authuser`, so the default browser can route work meetings to a work profile), and brings the window titled `Meet - …` to the front in i3, waiting up to 15 seconds for it |
 | 3 | source-pull | someone asks for my review on an open PR (any org, from `gh api graphql`: `user-review-requested:@me`, so direct requests only, not team ones). Drafts and PRs opened by bots (Renovate, Dependabot) never count | opens it in the browser with `xdg-open` and brings its window (titled `… · Pull Request #N · owner/repo`) to the front in i3, waiting up to 15 seconds; pressing again moves to the next one |
 | 5 (second row, left) | music-note-outline | never: it shows the cover of what is playing (from `playerctl`, Vivaldi excluded) over the whole key, dimmed while paused, and the music note when nothing plays | runs `playerctl --player <that player> play-pause` |
+| 6 (second row, below the stand key) | bike | never: it shows a pedal challenge from pedal-challenge (my own desk-bike coach, from my dotfiles: pedal for ten minutes, or a countdown and then a cover over the screen when the cadence drops). While one runs the background tells its phase (gray = waiting for the pedalling to start, green = running, orange = countdown, red = screen covered, bright green = done) and a bar along the bottom edge fills with its progress; with no challenge the key is the plain black icon | starts a challenge (`~/.config/pedal-challenge/pedal-challenge.py --start`) when none runs; holding the key for 2 seconds gives up the running one (`--give-up`) |
 
 herdr is polled every second, stand-coach every 30 seconds and the next meeting every minute
 (the last two as the eww bar does). GitHub is asked every 2 minutes on a background thread,
 with a 30-second timeout, so a slow API never delays key presses; `gh` must be logged in.
-playerctl is asked every 2 seconds; covers (https or file URLs only) are downloaded with `curl`
-on a background thread.
+pedal-challenge's status (`$XDG_RUNTIME_DIR/pedal-challenge/status.json`, ignored once it is
+5 seconds old) is read every second. playerctl is asked every 2 seconds; covers (https or file
+URLs only) are downloaded with `curl` on a background thread.
 Key positions and colors are constants at the top of `src/main.rs`; each key lives in `src/keys/`.
 
 ## Autostart (systemd user unit)
@@ -93,6 +95,10 @@ Keep every key looking like part of one set:
 - Store the SVG under `assets/` and render it with resvg (see `src/icon.rs`).
 - Exception: a key that shows content itself (the now-playing cover) may fill the key with that
   picture. With nothing to show, it falls back to its MDI icon on the normal background.
+- Exception: the pedal key colors its background by the challenge's phase and draws a progress
+  bar along the bottom edge (see `src/pedal.rs`). With no challenge it is the normal black key.
+  Its waiting gray is lighter than the unreachable gray and keeps the icon white.
+  MDI has no `bike-outline`, so it uses the filled `bike`.
 
 ## License
 
