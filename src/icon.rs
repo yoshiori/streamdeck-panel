@@ -15,6 +15,8 @@ pub const CALENDAR: &str = include_str!("../assets/calendar-outline.svg");
 pub const PULL: &str = include_str!("../assets/source-pull.svg");
 /// `music-note-outline`, shown by the now-playing key while nothing plays.
 pub const MUSIC: &str = include_str!("../assets/music-note-outline.svg");
+/// `bike`, for the pedal challenge (MDI has no `bike-outline`).
+pub const BIKE: &str = include_str!("../assets/bike.svg");
 /// Share of the key's shorter side the icon spans.
 const ICON_SCALE: f32 = 0.78;
 /// Sub-pixel offsets (added to the shadow offset) stamped to soften the shadow edge.
@@ -165,7 +167,7 @@ mod tests {
 
     #[test]
     fn every_embedded_icon_renders() {
-        for svg in [ROBOT, WALK, CALENDAR, PULL, MUSIC] {
+        for svg in [ROBOT, WALK, CALENDAR, PULL, MUSIC, BIKE] {
             let img = render_icon(svg, SIZE, SIZE, BG, FG, None).unwrap();
             assert!(img.pixels().filter(|p| **p == FG).count() > 100);
         }

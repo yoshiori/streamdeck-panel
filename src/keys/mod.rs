@@ -12,6 +12,7 @@ use crate::light::Light;
 pub mod agents;
 pub mod meeting;
 pub mod nowplaying;
+pub mod pedal;
 pub mod pulls;
 pub mod stand;
 

@@ -9,6 +9,7 @@ pub mod light;
 pub mod meeting;
 pub mod notifier;
 pub mod nowplaying;
+pub mod pedal;
 pub mod pulls;
 pub mod snapshot;
 pub mod stand;

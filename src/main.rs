@@ -8,6 +8,8 @@
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
 //! - key 3: someone asks for my review on a PR; a press opens it and focuses its window, then the next one.
 //! - key 5 (second row, left): the cover of what is playing (dimmed while paused); a press toggles play/pause.
+//! - key 6 (below the stand key): a pedal challenge; a press starts one, a 2-second
+//!   hold gives it up, and the key shows its phase as a color with progress along the bottom.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -17,31 +19,24 @@ use elgato_streamdeck::{DeviceStateUpdate, StreamDeck, list_devices, new_hidapi}
 use image::{DynamicImage, Rgb};
 
 use streamdeck_panel::hold::HoldTracker;
-use streamdeck_panel::icon::{Shadow, render_icon};
+use streamdeck_panel::icon::render_icon;
 use streamdeck_panel::keys::agents::AgentsKey;
 use streamdeck_panel::keys::meeting::MeetingKey;
 use streamdeck_panel::keys::nowplaying::NowPlayingKey;
+use streamdeck_panel::keys::pedal::PedalKey;
 use streamdeck_panel::keys::pulls::PullsKey;
 use streamdeck_panel::keys::stand::StandKey;
 use streamdeck_panel::keys::{Face, Key, Slot};
-use streamdeck_panel::light::Light;
+use streamdeck_panel::light::{ATTENTION_COLOR, ICON_COLOR, Light, NEON_ICON_SHADOW};
 
 const AGENTS_KEY: u8 = 0;
 const STAND_KEY: u8 = 1;
 const MEETING_KEY: u8 = 2;
 const PULLS_KEY: u8 = 3;
 const NOWPLAYING_KEY: u8 = 5;
+const PEDAL_KEY: u8 = 6;
 /// Black while nothing needs attention, so only the attention state draws the eye.
 const CLEAR_COLOR: Rgb<u8> = Rgb([0, 0, 0]);
-/// Neon background with a white icon, for a cyberpunk look.
-const ATTENTION_COLOR: Rgb<u8> = Rgb([255, 106, 0]);
-const ICON_COLOR: Rgb<u8> = Rgb([255, 255, 255]);
-/// Keeps the white icon readable on the bright neon background.
-const NEON_ICON_SHADOW: Shadow = Shadow {
-    color: Rgb([0, 0, 0]),
-    opacity: 0.45,
-    offset: 2.0,
-};
 /// herdr's dracula theme status colors (`red` for blocked, `teal` for done,
 /// from herdr's `Palette::dracula`), so the agent key matches the sidebar.
 /// Copied by hand: herdr does not expose its palette, so a theme change in
@@ -112,6 +107,7 @@ fn main() -> anyhow::Result<()> {
         Slot::new(MEETING_KEY, Box::new(MeetingKey::new()?)),
         Slot::new(PULLS_KEY, Box::new(PullsKey::default())),
         Slot::new(NOWPLAYING_KEY, Box::new(NowPlayingKey::new(width as u32))),
+        Slot::new(PEDAL_KEY, Box::new(PedalKey::new(width as u32)?)),
     ];
     let reader = deck.get_reader();
     let mut holds = HoldTracker::default();
