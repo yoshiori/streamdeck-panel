@@ -66,6 +66,9 @@ pub trait Key {
     }
     /// Handle a press. Failures are logged, never fatal: the deck keeps running.
     fn press(&mut self);
+    /// Handle a key held down for `crate::hold::LONG_PRESS`, after its `press`.
+    /// Most keys ignore it.
+    fn long_press(&mut self) {}
 }
 
 pub struct Slot {
@@ -121,6 +124,11 @@ impl Slot {
         self.last_refresh = None;
     }
 
+    pub fn long_press(&mut self) {
+        self.key.long_press();
+        self.last_refresh = None;
+    }
+
     fn refresh(&mut self) {
         match self.key.refresh() {
             Ok(()) => {
@@ -157,6 +165,7 @@ mod tests {
         results: VecDeque<Result<Light, String>>,
         refreshes: usize,
         presses: usize,
+        long_presses: usize,
         picture: Option<Picture>,
     }
 
@@ -194,6 +203,9 @@ mod tests {
         }
         fn press(&mut self) {
             self.script.borrow_mut().presses += 1;
+        }
+        fn long_press(&mut self) {
+            self.script.borrow_mut().long_presses += 1;
         }
     }
 
@@ -310,6 +322,18 @@ mod tests {
         slot.poll(start + Duration::from_millis(1));
         let script = script.borrow();
         assert_eq!(script.presses, 1);
+        assert_eq!(script.refreshes, 2);
+    }
+
+    #[test]
+    fn long_press_forwards_and_refreshes_on_the_next_poll() {
+        let (mut slot, script) = slot([Ok(Light::Clear), Ok(Light::Clear)]);
+        let start = Instant::now();
+        slot.poll(start);
+        slot.long_press();
+        slot.poll(start + Duration::from_millis(1));
+        let script = script.borrow();
+        assert_eq!((script.presses, script.long_presses), (0, 1));
         assert_eq!(script.refreshes, 2);
     }
 }

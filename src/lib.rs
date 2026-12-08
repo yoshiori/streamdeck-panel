@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod cycle;
 pub mod herdr;
+pub mod hold;
 pub mod i3;
 pub mod icon;
 pub mod keys;

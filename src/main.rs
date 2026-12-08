@@ -16,6 +16,7 @@ use anyhow::Context;
 use elgato_streamdeck::{DeviceStateUpdate, StreamDeck, list_devices, new_hidapi};
 use image::{DynamicImage, Rgb};
 
+use streamdeck_panel::hold::HoldTracker;
 use streamdeck_panel::icon::{Shadow, render_icon};
 use streamdeck_panel::keys::agents::AgentsKey;
 use streamdeck_panel::keys::meeting::MeetingKey;
@@ -113,6 +114,7 @@ fn main() -> anyhow::Result<()> {
         Slot::new(NOWPLAYING_KEY, Box::new(NowPlayingKey::new(width as u32))),
     ];
     let reader = deck.get_reader();
+    let mut holds = HoldTracker::default();
 
     while running.load(Ordering::SeqCst) {
         let now = Instant::now();
@@ -140,11 +142,22 @@ fn main() -> anyhow::Result<()> {
                 return Err(err).context("lost the Stream Deck: was it unplugged?");
             }
         };
+        let now = Instant::now();
         for update in updates {
-            if let DeviceStateUpdate::ButtonDown(key) = update
-                && let Some(slot) = slots.iter_mut().find(|s| s.index == key)
-            {
-                slot.press();
+            match update {
+                DeviceStateUpdate::ButtonDown(key) => {
+                    holds.down(key, now);
+                    if let Some(slot) = slots.iter_mut().find(|s| s.index == key) {
+                        slot.press();
+                    }
+                }
+                DeviceStateUpdate::ButtonUp(key) => holds.up(key),
+                _ => {}
+            }
+        }
+        for key in holds.long_presses(now) {
+            if let Some(slot) = slots.iter_mut().find(|s| s.index == key) {
+                slot.long_press();
             }
         }
     }
