@@ -5,7 +5,7 @@
 //! - key 0 (top-left): a herdr agent waits for you, in herdr's colors (red = blocked,
 //!   teal = done); a press jumps to it.
 //! - key 1: whether the desk is up or down, lit when stand-coach says you have sat
-//!   too long; a press offers to move the desk.
+//!   too long; a press moves the desk the other way, or stops it while it moves.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
 //! - key 3: someone asks for my review on a PR; a press opens it and focuses its window, then the next one.
 //! - key 5 (second row, left): the cover of what is playing (dimmed while paused); a press toggles play/pause.

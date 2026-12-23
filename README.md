@@ -49,14 +49,14 @@ Ctrl-C or SIGTERM clears the keys.
 | Key | Icon | Orange when | Press |
 | --- | --- | --- | --- |
 | 0 (top-left) | robot | a herdr agent waits for you, in herdr's dracula colors: red when one is `blocked` on a question or permission prompt (this wins), pale teal when one is `done` with a turn you have not looked at yet | focuses the herdr window in i3 (X11 class `com.mitchellh.ghostty`) and runs `herdr agent focus` on a waiting agent; pressing again moves to the next one, in sidebar order |
-| 1 | seat-passenger while the desk is down, human-male while it is up (`desk_up`), link-off on gray while stand-coach cannot read the desk's height (`desk_lost`) | stand-coach (my own sitting coach, from my dotfiles) says you have sat too long (`too_long` in `~/.config/stand-coach/stand-coach.py bar`) | runs `stand-coach.py toggle`, the same "stand / sit" dialog as clicking the eww bar; the answer moves the desk |
+| 1 | seat-passenger while the desk is down, human-male while it is up (`desk_up`), link-off on gray while stand-coach cannot read the desk's height (`desk_lost`) | stand-coach (my own sitting coach, from my dotfiles) says you have sat too long (`too_long` in `~/.config/stand-coach/stand-coach.py bar`) | moves the desk the other way at once (`stand-coach.py stand` / `sit`, no dialog). A press within 20 seconds of that stops it instead (`desk stop`, from [smart-standing-desk](https://github.com/yoshiori/smart-standing-desk), must be on `PATH`), and so do presses in the 3 seconds after a stop. Does nothing while stand-coach cannot tell where the desk is |
 | 2 | calendar-outline | the next meeting starts within ten minutes (`"state": "imminent"` from the eww bar's `~/.config/eww/scripts/next-meeting.py`, from my dotfiles) | first moves the default audio output from the Nothing Headphone (1) to the display (HDMI) if the headphones are the default, then opens the meeting's Meet link (`"url"`, https only) with `xdg-open` (the link names the calendar account as `authuser`, so the default browser can route work meetings to a work profile), and brings the window titled `Meet - …` to the front in i3, waiting up to 15 seconds for it |
 | 3 | source-pull | someone asks for my review on an open PR (any org, from `gh api graphql`: `user-review-requested:@me`, so direct requests only, not team ones). Drafts and PRs opened by bots (Renovate, Dependabot) never count | opens it in the browser with `xdg-open` and brings its window (titled `… · Pull Request #N · owner/repo`) to the front in i3, waiting up to 15 seconds; pressing again moves to the next one |
 | 5 (second row, left) | music-note-outline | never: it shows the cover of what is playing (from `playerctl`, Vivaldi excluded) over the whole key, dimmed while paused, and the music note when nothing plays | runs `playerctl --player <that player> play-pause` |
 | 6 (second row, below the stand key) | bike | never: it shows a pedal challenge from pedal-challenge (my own desk-bike coach, from my dotfiles: pedal for ten minutes, or a countdown and then a cover over the screen when the cadence drops). While one runs the background tells its phase (gray = waiting for the pedalling to start, green = running, orange = countdown, red = screen covered, bright green = done) and a bar along the bottom edge fills with its progress; with no challenge the key is the plain black icon | starts a challenge (`~/.config/pedal-challenge/pedal-challenge.py --start`) when none runs; holding the key for 2 seconds gives up the running one (`--give-up`) |
 
 herdr is polled every second, stand-coach every 30 seconds and the next meeting every minute
-(the last two as the eww bar does). For 90 seconds after a press of the stand key, stand-coach
+(the last two as the eww bar does). For 30 seconds after a press of the stand key, stand-coach
 is polled every 3 seconds, so the icon soon follows the desk. GitHub is asked every 2 minutes
 on a background thread, with a 30-second timeout, so a slow API never delays key presses;
 `gh` must be logged in.
@@ -75,7 +75,7 @@ systemctl --user enable --now streamdeck-panel.service
 journalctl --user -u streamdeck-panel -f   # logs, including key presses
 ```
 
-The unit expects the binary at `~/.cargo/bin/streamdeck-panel` and `herdr` in `~/.local/bin`
+The unit expects the binary at `~/.cargo/bin/streamdeck-panel` and `herdr` and `desk` in `~/.local/bin`
 (adjust `ExecStart` / `Environment=PATH` otherwise). Only one program can open the Stream Deck,
 so stop the service before running `cargo run` or the probe example.
 
