@@ -7,8 +7,12 @@ use resvg::{tiny_skia, usvg};
 
 /// `robot-outline`, the eww bar's AI-time glyph.
 pub const ROBOT: &str = include_str!("../assets/robot-outline.svg");
-/// `walk`, the eww bar's stand-coach glyph.
-pub const WALK: &str = include_str!("../assets/walk.svg");
+/// `seat-passenger`, for the stand key while the desk is down.
+pub const SITTING: &str = include_str!("../assets/seat-passenger.svg");
+/// `human-male`, for the stand key while the desk is up.
+pub const STANDING: &str = include_str!("../assets/human-male.svg");
+/// `link-off`, for the stand key while stand-coach cannot reach the desk.
+pub const LINK_OFF: &str = include_str!("../assets/link-off.svg");
 /// `calendar-outline`, the eww bar's next-meeting glyph.
 pub const CALENDAR: &str = include_str!("../assets/calendar-outline.svg");
 /// `source-pull`, for my pull requests (the bar has no PR glyph).
@@ -167,7 +171,9 @@ mod tests {
 
     #[test]
     fn every_embedded_icon_renders() {
-        for svg in [ROBOT, WALK, CALENDAR, PULL, MUSIC, BIKE] {
+        for svg in [
+            ROBOT, SITTING, STANDING, LINK_OFF, CALENDAR, PULL, MUSIC, BIKE,
+        ] {
             let img = render_icon(svg, SIZE, SIZE, BG, FG, None).unwrap();
             assert!(img.pixels().filter(|p| **p == FG).count() > 100);
         }
@@ -175,8 +181,8 @@ mod tests {
 
     #[test]
     fn different_icons_draw_different_shapes() {
-        let robot = render_icon(ROBOT, SIZE, SIZE, BG, FG, None).unwrap();
-        let walk = render_icon(WALK, SIZE, SIZE, BG, FG, None).unwrap();
-        assert_ne!(robot, walk);
+        let sitting = render_icon(SITTING, SIZE, SIZE, BG, FG, None).unwrap();
+        let standing = render_icon(STANDING, SIZE, SIZE, BG, FG, None).unwrap();
+        assert_ne!(sitting, standing);
     }
 }

@@ -4,7 +4,8 @@
 //!
 //! - key 0 (top-left): a herdr agent waits for you, in herdr's colors (red = blocked,
 //!   teal = done); a press jumps to it.
-//! - key 1: stand-coach says you have sat too long; a press answers stood/sat.
+//! - key 1: whether the desk is up or down, lit when stand-coach says you have sat
+//!   too long; a press offers to move the desk.
 //! - key 2: the next meeting starts within ten minutes; a press opens its Meet link.
 //! - key 3: someone asks for my review on a PR; a press opens it and focuses its window, then the next one.
 //! - key 5 (second row, left): the cover of what is playing (dimmed while paused); a press toggles play/pause.
@@ -118,7 +119,7 @@ fn main() -> anyhow::Result<()> {
         for slot in &mut slots {
             if let Some(face) = slot.poll(now) {
                 let image = match face {
-                    Face::Icon(light) => key_image(slot.icon(), light)?,
+                    Face::Icon(svg, light) => key_image(svg, light)?,
                     Face::Picture(picture) => DynamicImage::ImageRgb8((*picture.image).clone()),
                 };
                 deck.set_button_image(slot.index, image)?;
