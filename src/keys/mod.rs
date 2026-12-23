@@ -32,10 +32,10 @@ impl PartialEq for Picture {
     }
 }
 
-/// What a key shows: its icon on the background for a light, or a picture.
+/// What a key shows: an icon (SVG) on the background for a light, or a picture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Face {
-    Icon(Light),
+    Icon(&'static str, Light),
     Picture(Picture),
 }
 
@@ -51,7 +51,8 @@ pub fn spawn_detached(command: &mut Command) -> std::io::Result<()> {
 pub trait Key {
     /// Short name for log lines.
     fn name(&self) -> &'static str;
-    /// The SVG drawn on the key (one of `crate::icon`'s constants).
+    /// The SVG drawn on the key (one of `crate::icon`'s constants). It may
+    /// follow the last fetched state.
     fn icon(&self) -> &'static str;
     /// How often `refresh` runs.
     fn interval(&self) -> Duration;
@@ -91,10 +92,6 @@ impl Slot {
         }
     }
 
-    pub fn icon(&self) -> &'static str {
-        self.key.icon()
-    }
-
     /// Refresh when due and return the face to draw, or `None` when the key
     /// already shows it.
     pub fn poll(&mut self, now: Instant) -> Option<Face> {
@@ -106,11 +103,12 @@ impl Slot {
             self.refresh();
         }
         let next = if self.last_error.is_some() {
-            Face::Icon(Light::Unreachable)
+            Face::Icon(self.key.icon(), Light::Unreachable)
         } else {
-            self.key
-                .picture()
-                .map_or_else(|| Face::Icon(self.key.light()), Face::Picture)
+            self.key.picture().map_or_else(
+                || Face::Icon(self.key.icon(), self.key.light()),
+                Face::Picture,
+            )
         };
         if self.shown.as_ref() == Some(&next) {
             return None;
@@ -159,6 +157,11 @@ mod tests {
     use super::*;
 
     const INTERVAL: Duration = Duration::from_secs(10);
+    const ICON: &str = "<svg/>";
+
+    fn face(light: Light) -> Face {
+        Face::Icon(ICON, light)
+    }
 
     /// Plays back scripted refresh results; `Ok(light)` becomes the key's light.
     #[derive(Default)]
@@ -168,6 +171,7 @@ mod tests {
         presses: usize,
         long_presses: usize,
         picture: Option<Picture>,
+        icon: &'static str,
     }
 
     struct FakeKey {
@@ -180,7 +184,7 @@ mod tests {
             "fake"
         }
         fn icon(&self) -> &'static str {
-            "<svg/>"
+            self.script.borrow().icon
         }
         fn interval(&self) -> Duration {
             INTERVAL
@@ -215,6 +219,7 @@ mod tests {
     ) -> (Slot, Rc<RefCell<Script>>) {
         let script = Rc::new(RefCell::new(Script {
             results: results.into_iter().collect(),
+            icon: ICON,
             ..Script::default()
         }));
         let key = FakeKey {
@@ -227,10 +232,7 @@ mod tests {
     #[test]
     fn first_poll_refreshes_and_draws() {
         let (mut slot, script) = slot([Ok(Light::Attention)]);
-        assert_eq!(
-            slot.poll(Instant::now()),
-            Some(Face::Icon(Light::Attention))
-        );
+        assert_eq!(slot.poll(Instant::now()), Some(face(Light::Attention)));
         assert_eq!(script.borrow().refreshes, 1);
     }
 
@@ -249,11 +251,24 @@ mod tests {
     fn redraws_only_when_the_light_changes() {
         let (mut slot, _) = slot([Ok(Light::Clear), Ok(Light::Clear), Ok(Light::Attention)]);
         let start = Instant::now();
-        assert_eq!(slot.poll(start), Some(Face::Icon(Light::Clear)));
+        assert_eq!(slot.poll(start), Some(face(Light::Clear)));
         assert_eq!(slot.poll(start + INTERVAL), None);
         assert_eq!(
             slot.poll(start + INTERVAL * 2),
-            Some(Face::Icon(Light::Attention))
+            Some(face(Light::Attention))
+        );
+    }
+
+    #[test]
+    fn redraws_when_only_the_icon_changes() {
+        const OTHER_ICON: &str = "<svg id=\"other\"/>";
+        let (mut slot, script) = slot([Ok(Light::Clear), Ok(Light::Clear)]);
+        let start = Instant::now();
+        slot.poll(start);
+        script.borrow_mut().icon = OTHER_ICON;
+        assert_eq!(
+            slot.poll(start + INTERVAL),
+            Some(Face::Icon(OTHER_ICON, Light::Clear))
         );
     }
 
@@ -265,14 +280,11 @@ mod tests {
             Ok(Light::Attention),
         ]);
         let start = Instant::now();
-        assert_eq!(slot.poll(start), Some(Face::Icon(Light::Attention)));
-        assert_eq!(
-            slot.poll(start + INTERVAL),
-            Some(Face::Icon(Light::Unreachable))
-        );
+        assert_eq!(slot.poll(start), Some(face(Light::Attention)));
+        assert_eq!(slot.poll(start + INTERVAL), Some(face(Light::Unreachable)));
         assert_eq!(
             slot.poll(start + INTERVAL * 2),
-            Some(Face::Icon(Light::Attention))
+            Some(face(Light::Attention))
         );
     }
 
@@ -296,10 +308,7 @@ mod tests {
             Some(Face::Picture(picture("b")))
         );
         script.borrow_mut().picture = None;
-        assert_eq!(
-            slot.poll(start + INTERVAL * 2),
-            Some(Face::Icon(Light::Clear))
-        );
+        assert_eq!(slot.poll(start + INTERVAL * 2), Some(face(Light::Clear)));
     }
 
     #[test]
@@ -308,10 +317,7 @@ mod tests {
         let start = Instant::now();
         script.borrow_mut().picture = Some(picture("a"));
         slot.poll(start);
-        assert_eq!(
-            slot.poll(start + INTERVAL),
-            Some(Face::Icon(Light::Unreachable))
-        );
+        assert_eq!(slot.poll(start + INTERVAL), Some(face(Light::Unreachable)));
     }
 
     #[test]
