@@ -50,6 +50,35 @@ pub fn icon(bar: &StandBar) -> &'static str {
     }
 }
 
+/// Where a press sends the desk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeskMove {
+    Stand,
+    Sit,
+}
+
+impl DeskMove {
+    /// The stand-coach command that moves the desk there, without a dialog.
+    pub fn command(self) -> &'static str {
+        match self {
+            Self::Stand => "stand",
+            Self::Sit => "sit",
+        }
+    }
+}
+
+/// The way a press moves the desk, or `None` while its place is unknown: it
+/// could then go the wrong way.
+pub fn desk_move(bar: &StandBar) -> Option<DeskMove> {
+    if !bar.show || bar.desk_lost {
+        None
+    } else if bar.desk_up {
+        Some(DeskMove::Sit)
+    } else {
+        Some(DeskMove::Stand)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +144,31 @@ mod tests {
         };
         assert_eq!(icon(&down), SITTING);
         assert_eq!(icon(&up), STANDING);
+    }
+
+    #[test]
+    fn a_press_moves_the_desk_the_other_way() {
+        let down = StandBar {
+            show: true,
+            ..StandBar::default()
+        };
+        let up = StandBar {
+            desk_up: true,
+            ..down.clone()
+        };
+        assert_eq!(desk_move(&down), Some(DeskMove::Stand));
+        assert_eq!(desk_move(&up), Some(DeskMove::Sit));
+    }
+
+    #[test]
+    fn a_desk_whose_place_is_unknown_does_not_move() {
+        let lost = StandBar {
+            show: true,
+            desk_lost: true,
+            ..StandBar::default()
+        };
+        assert_eq!(desk_move(&lost), None);
+        assert_eq!(desk_move(&StandBar::default()), None, "nothing to show");
     }
 
     #[test]
